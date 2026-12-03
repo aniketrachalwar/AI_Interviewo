@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+
+# Environment & Secrets (never commit live keys)
+.env
+.env.*
+!.env.example
+.dev.vars
+.wrangler/
+
+# Logs & Editor / OS files
+*.log
+*.local
+.DS_Store
+Thumbs.db
