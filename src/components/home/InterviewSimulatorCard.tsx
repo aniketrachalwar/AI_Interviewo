@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Mic, Pause, PenLine, Play, Sparkles, Volume2 } from 'lucide-react';
 import { Button, Card, Chip } from '../ui';
+import { DEFAULT_INTRO_VIDEO_URL } from '../../lib/videoHelper';
 
 interface SimulatorSceneBeat {
   id: string;
@@ -55,6 +56,7 @@ const SIMULATOR_BEATS: SimulatorSceneBeat[] = [
 export const InterviewSimulatorCard: React.FC = () => {
   const [beatIndex, setBeatIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
+  const [videoFailed, setVideoFailed] = useState(false);
   const bgVideoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
@@ -93,30 +95,25 @@ export const InterviewSimulatorCard: React.FC = () => {
       <Card padding="none" className="relative overflow-hidden border-border shadow-popover">
         {/* Top Animated Video-Loop Stage */}
         <div className="relative bg-[#14172B] text-white overflow-hidden">
-          {/* Background Interview Video Loop + Ambient Studio Backdrop */}
+          {/* Background Interview Video Loop + Subtle Studio Vignette */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-            <video
-              ref={bgVideoRef}
-              src="/videos/interview-guide.mp4"
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload="metadata"
-              className="absolute inset-0 w-full h-full object-cover opacity-25 scale-105"
-            />
+            {!videoFailed && (
+              <video
+                ref={bgVideoRef}
+                src={`${DEFAULT_INTRO_VIDEO_URL}#t=2`}
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="auto"
+                onError={() => setVideoFailed(true)}
+                className="absolute inset-0 w-full h-full object-cover opacity-65 scale-105"
+              />
+            )}
             <div
-              className={`absolute -inset-10 bg-[radial-gradient(circle_at_22%_25%,rgba(58,63,209,0.45),transparent_52%),radial-gradient(circle_at_78%_30%,rgba(15,118,110,0.34),transparent_48%),linear-gradient(to_bottom,rgba(20,23,43,0.68),rgba(20,23,43,0.88))] ${
+              className={`absolute -inset-6 bg-[radial-gradient(circle_at_22%_25%,rgba(58,63,209,0.28),transparent_55%),linear-gradient(to_bottom,rgba(20,23,43,0.38),rgba(20,23,43,0.72))] ${
                 isPlaying ? 'animate-sim-bg' : ''
               }`}
-            />
-            <div
-              className="absolute inset-0 opacity-[0.07]"
-              style={{
-                backgroundImage:
-                  'linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)',
-                backgroundSize: '28px 28px'
-              }}
             />
           </div>
 
@@ -158,7 +155,7 @@ export const InterviewSimulatorCard: React.FC = () => {
               viewBox="0 0 520 265"
               role="img"
               aria-label="Animated AI interview simulator showing a human interviewer speaking and taking handwritten notes while interviewing a candidate"
-              className="w-full h-auto rounded-control border border-white/10 bg-[#1A1E38]/75 backdrop-blur-sm"
+              className="w-full h-auto rounded-control border border-white/15 bg-[#14172B]/25"
             >
               <defs>
                 <linearGradient id="simDeskGrad" x1="0%" y1="0%" x2="100%" y2="0%">

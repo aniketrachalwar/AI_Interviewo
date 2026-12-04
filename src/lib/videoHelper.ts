@@ -1,3 +1,6 @@
+export const DEFAULT_INTRO_VIDEO_URL =
+  (import.meta.env.VITE_INTRO_VIDEO_URL || '').trim() || '/videos/interview-guide.mp4';
+
 export interface ParsedVideo {
   type: 'youtube' | 'loom' | 'vimeo' | 'direct' | 'unknown';
   embedUrl: string;

@@ -48,7 +48,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ url, candidateName }) 
           <video
             src={parsed.embedUrl}
             controls
-            preload="metadata"
+            preload="auto"
             className="w-full h-full object-contain"
             playsInline
           >

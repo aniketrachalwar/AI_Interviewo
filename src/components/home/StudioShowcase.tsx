@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { SAMPLE_PROFILE } from '../../lib/mockData';
 import { getAvatarUrl } from '../../lib/avatarHelper';
+import { DEFAULT_INTRO_VIDEO_URL } from '../../lib/videoHelper';
 import { CoachFocusArea, CoachQuestion } from '../../types/database';
 import { generateDynamicFollowUp } from '../../lib/coachService';
 import { Button, Chip } from '../ui';
@@ -140,6 +141,7 @@ export const StudioShowcase: React.FC = () => {
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [assistantSource, setAssistantSource] = useState<'live-ai' | 'local-studio' | null>(null);
   const [fallbackReason, setFallbackReason] = useState<string | null>(null);
+  const [presenceVideoFailed, setPresenceVideoFailed] = useState<boolean>(false);
 
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const cancelSpeechRef = useRef<(() => void) | null>(null);
@@ -994,16 +996,31 @@ export const StudioShowcase: React.FC = () => {
 
           {activeTab === 'presence' && (
             <div className="animate-fade-up w-full max-w-xl bg-white/95 backdrop-blur border border-border rounded-card p-5 sm:p-6 shadow-popover space-y-4 text-center">
-              <div className="relative aspect-video rounded-control bg-ink overflow-hidden">
-                <video
-                  src="/videos/interview-guide.mp4"
-                  controls
-                  preload="metadata"
-                  playsInline
-                  className="w-full h-full object-cover"
-                >
-                  Your browser does not support HTML5 video.
-                </video>
+              <div className="relative aspect-video rounded-control bg-ink overflow-hidden flex items-center justify-center">
+                {!presenceVideoFailed ? (
+                  <video
+                    src={`${DEFAULT_INTRO_VIDEO_URL}#t=2`}
+                    controls
+                    autoPlay
+                    muted
+                    loop
+                    preload="auto"
+                    playsInline
+                    onError={() => setPresenceVideoFailed(true)}
+                    className="w-full h-full object-cover"
+                  >
+                    Your browser does not support HTML5 video.
+                  </video>
+                ) : (
+                  <div className="p-6 text-center space-y-2 text-white/90">
+                    <Video className="w-8 h-8 mx-auto text-amber-warm" aria-hidden="true" />
+                    <p className="text-sm font-semibold">Video host needs Git LFS or R2 URL</p>
+                    <p className="text-xs text-white/75 max-w-sm mx-auto leading-relaxed">
+                      Enable Git LFS in Vercel Project Settings &rarr; Git, or set{' '}
+                      <code className="text-amber-warm">VITE_INTRO_VIDEO_URL</code> to a Cloudflare R2 public video URL.
+                    </p>
+                  </div>
+                )}
                 <span className="pointer-events-none absolute top-3 left-3 text-[11px] text-white/90 bg-ink/70 backdrop-blur px-2.5 py-1 rounded-full">
                   Interview Presence Guide
                 </span>

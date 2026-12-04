@@ -1,4 +1,5 @@
 import { Profile } from '../types/database';
+import { DEFAULT_INTRO_VIDEO_URL } from './videoHelper';
 
 export const SAMPLE_PROFILE: Profile = {
   id: 'sample-rohan-001',
@@ -13,7 +14,7 @@ export const SAMPLE_PROFILE: Profile = {
   website_url: 'https://rohankulkarni.in',
   github_url: 'https://github.com/rohankulkarni',
   linkedin_url: 'https://linkedin.com/in/rohankulkarni',
-  intro_video_url: '/videos/interview-guide.mp4',
+  intro_video_url: DEFAULT_INTRO_VIDEO_URL,
   skills: [
     'System Design',
     'Java & Spring Boot',
@@ -95,7 +96,7 @@ export const SAMPLE_DIRECTORY_PROFILES: Profile[] = [
     website_url: '',
     github_url: '',
     linkedin_url: 'https://linkedin.com/in/ananyasharma',
-    intro_video_url: '/videos/interview-guide.mp4',
+    intro_video_url: DEFAULT_INTRO_VIDEO_URL,
     skills: ['Product Strategy', 'SQL & Analytics', 'User Research', 'Executive Communication', 'A/B Testing'],
     experiences: [
       {
