@@ -143,6 +143,8 @@ export async function generateDynamicFollowUp(params: {
   question: string;
   answer: string;
   focusArea: CoachFocusArea;
+  voiceTone?: string;
+  conversationHistory?: Array<{ role: 'coach' | 'candidate'; text: string }>;
 }): Promise<FollowUpResponse> {
   try {
     const response = await fetch('/api/follow-up', {
@@ -168,50 +170,132 @@ export async function generateDynamicFollowUp(params: {
   return buildLocalFollowUp(params);
 }
 
+function extractAnswerFocusPhrase(answer: string): string | null {
+  const cleaned = answer
+    .replace(/[^a-zA-Z0-9\s-]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 5);
+  const stopWords = new Set([
+    'about',
+    'there',
+    'their',
+    'would',
+    'could',
+    'should',
+    'because',
+    'think',
+    'really',
+    'actually',
+    'where',
+    'which',
+    'while',
+    'before',
+    'after',
+    'first',
+    'things'
+  ]);
+  const keyword = cleaned.find((w) => !stopWords.has(w.toLowerCase()));
+  return keyword ? keyword.toLowerCase() : null;
+}
+
 function buildLocalFollowUp(params: {
   targetRole: string;
   pillar: CoachQuestion['pillar'];
   answer: string;
+  voiceTone?: string;
+  conversationHistory?: Array<{ role: 'coach' | 'candidate'; text: string }>;
 }): FollowUpResponse {
   const words = params.answer.trim().split(/\s+/).filter(Boolean).length;
+  const tone = params.voiceTone || 'calm-mentor';
+  const focusWord = extractAnswerFocusPhrase(params.answer);
+  const turnCount = (params.conversationHistory?.filter((m) => m.role === 'candidate').length || 0) + 1;
 
-  if (words < 28) {
+  if (words < 18) {
+    if (tone === 'executive-challenger') {
+      return {
+        briefObservation: 'That was brief—at a leadership table, high-level answers invite skepticism.',
+        followUpQuestion:
+          'Give me the concrete constraint, the trade-off you rejected, and the exact outcome you owned.'
+      };
+    }
+    if (tone === 'warm-encourager') {
+      return {
+        briefObservation: 'Good start—you set the direction cleanly, and adding one real example will make it memorable.',
+        followUpQuestion:
+          'Walk me through one specific moment from your own work where you had to make that call—what happened?'
+      };
+    }
     return {
       briefObservation: 'Your summary was concise, though an interviewer will want proof of how you handled the details.',
       followUpQuestion:
-        'Give me one concrete example from your own experience—what specific resistance or constraint did you face, and how did you resolve it?'
+        'Give me one concrete example from your own experience—what specific constraint did you face, and how did you resolve it?'
     };
   }
 
-  const probes: Record<CoachQuestion['pillar'], FollowUpResponse> = {
-    Intelligence: {
-      briefObservation: 'You outlined a clear path forward.',
-      followUpQuestion:
-        'If your primary assumption failed two weeks into execution, how would you catch it early and change course without losing team momentum?'
-    },
-    Communication: {
-      briefObservation: 'You covered the core reasoning behind the situation.',
-      followUpQuestion:
-        'Now imagine an impatient director interrupts you mid-sentence and asks: "Bottom line—what is the impact and what do you need from me?" How do you answer in two sentences?'
-    },
-    Professionalism: {
-      briefObservation: 'You focused on maintaining alignment in the room.',
-      followUpQuestion:
-        'What if one of those senior colleagues kept talking over you or dismissed your suggestion—how do you hold your composure and still make your point heard?'
-    },
-    Confidence: {
-      briefObservation: 'You stood behind your perspective.',
-      followUpQuestion:
-        'Suppose the hiring panel pushes back and says another candidate has more years on paper for this role. Calmly tell me what sets your execution apart.'
-    },
-    Behavior: {
-      briefObservation: 'You addressed how you responded after the situation.',
-      followUpQuestion:
-        'Looking back, what was the hardest honest conversation you had to initiate because of that mistake, and what habit do you practice today so it does not repeat?'
+  if (turnCount >= 2) {
+    if (tone === 'executive-challenger') {
+      return {
+        briefObservation: focusWord
+          ? `You anchored your defense around ${focusWord}.`
+          : 'You held your position on the follow-up.',
+        followUpQuestion:
+          'If we measured whether that decision actually succeeded 90 days later, what single metric would convince a skeptical VP?'
+      };
     }
+    if (tone === 'warm-encourager') {
+      return {
+        briefObservation: focusWord
+          ? `Your point on ${focusWord} came across clearly and naturally.`
+          : 'Your clarity and ownership improved noticeably in that follow-up.',
+        followUpQuestion:
+          'To wrap this thread up cleanly: what is the one lesson from that experience you now bring into every new team?'
+      };
+    }
+    return {
+      briefObservation: focusWord
+        ? `You grounded your reasoning around ${focusWord}.`
+        : 'You stayed composed while unpacking the details.',
+      followUpQuestion:
+        'Looking back, what would you communicate differently to stakeholders before taking that same action again?'
+    };
+  }
+
+  const toneLead: Record<string, string> = {
+    'calm-mentor': focusWord
+      ? `You highlighted ${focusWord} thoughtfully.`
+      : 'You laid out a steady, logical progression.',
+    'executive-challenger': focusWord
+      ? `You leaned heavily on ${focusWord}, so let us stress-test it.`
+      : 'You stated your case—now let us test the weak spots.',
+    'warm-encourager': focusWord
+      ? `I liked how clearly you brought up ${focusWord}.`
+      : 'You shared a clear, authentic perspective there.',
+    'crisp-interviewer': focusWord
+      ? `Noted on ${focusWord}—let us examine the decision boundary.`
+      : 'Thank you—let us probe one level deeper on your reasoning.'
   };
 
-  return probes[params.pillar] || probes.Intelligence;
+  const probes: Record<CoachQuestion['pillar'], string> = {
+    Intelligence:
+      tone === 'executive-challenger'
+        ? 'What was the strongest counter-argument against your choice, and why did you still bet against it?'
+        : 'If your primary assumption failed two weeks into execution, how would you catch it early and change course?',
+    Communication:
+      tone === 'executive-challenger'
+        ? 'An impatient director interrupts right now and asks for the bottom line in one sentence—give it to me.'
+        : 'How would you explain that exact trade-off in two plain sentences to a non-technical stakeholder?',
+    Professionalism:
+      'What if a senior colleague disagreed strongly in the meeting—how do you hold your composure and still keep alignment?',
+    Confidence:
+      'Suppose the hiring panel pushes back and says another approach is safer. Calmly defend why yours holds up.',
+    Behavior:
+      'What was the hardest honest conversation you had to initiate there, and what habit changed afterward?'
+  };
+
+  return {
+    briefObservation: toneLead[tone] || toneLead['calm-mentor'],
+    followUpQuestion: probes[params.pillar] || probes.Intelligence
+  };
 }
 
 /**

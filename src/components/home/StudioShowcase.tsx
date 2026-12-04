@@ -1,25 +1,48 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Play,
   Pause,
-  SkipBack,
+  RotateCcw,
   SkipForward,
   Mic,
+  Square,
   Video,
   FileCheck2,
   ArrowRight,
   CheckCircle2,
   Sparkles,
   MessageSquare,
-  ShieldCheck
+  ShieldCheck,
+  AlertCircle,
+  Send,
+  Volume2,
+  Loader2
 } from 'lucide-react';
 import { SAMPLE_PROFILE } from '../../lib/mockData';
 import { getAvatarUrl } from '../../lib/avatarHelper';
+import { CoachFocusArea, CoachQuestion } from '../../types/database';
+import { generateDynamicFollowUp } from '../../lib/coachService';
 import { Button, Chip } from '../ui';
 import { ScoreRing } from '../common/ScoreRing';
+import {
+  BrowserSpeechRecognition,
+  VOICE_TONES,
+  VoiceToneId,
+  getSpeechRecognitionConstructor,
+  speakPrompt,
+  stopSpeaking,
+  subscribeToVoices
+} from '../../lib/speechHelper';
 
 type ShowcaseTab = 'coach' | 'presence' | 'dossier';
+
+interface DialogueMessage {
+  id: string;
+  role: 'coach' | 'candidate';
+  text: string;
+  observation?: string;
+}
 
 const WAVE_BARS = [
   { height: 28, delay: '0ms', tone: 'from-brand to-pillar-professionalism' },
@@ -41,11 +64,19 @@ const WAVE_BARS = [
 ];
 
 const FOCUS_PREVIEWS: Record<
-  string,
-  { label: string; prompt: string; clarity: string; pacing: string; composure: string }
+  CoachFocusArea,
+  {
+    label: string;
+    pillar: CoachQuestion['pillar'];
+    prompt: string;
+    clarity: string;
+    pacing: string;
+    composure: string;
+  }
 > = {
   balanced: {
     label: 'Balanced Coaching',
+    pillar: 'Intelligence',
     prompt: 'Tell me about a trade-off you defended when timelines got tight.',
     clarity: 'Crisp',
     pacing: '132 wpm',
@@ -53,6 +84,7 @@ const FOCUS_PREVIEWS: Record<
   },
   confidence: {
     label: 'Confidence',
+    pillar: 'Confidence',
     prompt: 'If a senior stakeholder questioned your approach, how would you respond?',
     clarity: 'Direct',
     pacing: '124 wpm',
@@ -60,6 +92,7 @@ const FOCUS_PREVIEWS: Record<
   },
   communication: {
     label: 'Clarity',
+    pillar: 'Communication',
     prompt: 'Explain the hardest system bug you solved in plain English in 45 seconds.',
     clarity: 'Structured',
     pacing: '136 wpm',
@@ -67,6 +100,7 @@ const FOCUS_PREVIEWS: Record<
   },
   decisions: {
     label: 'Judgment',
+    pillar: 'Behavior',
     prompt: 'What signal told you it was time to change direction on that project?',
     clarity: 'Focused',
     pacing: '128 wpm',
@@ -76,53 +110,372 @@ const FOCUS_PREVIEWS: Record<
 
 export const StudioShowcase: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ShowcaseTab>('coach');
-  const [activeFocus, setActiveFocus] = useState<string>('balanced');
-  const [isPlaying, setIsPlaying] = useState<boolean>(true);
-  const [elapsedSec, setElapsedSec] = useState<number>(18);
+  const [activeFocus, setActiveFocus] = useState<CoachFocusArea>('balanced');
+  const [voiceTone, setVoiceTone] = useState<VoiceToneId>('calm-mentor');
+  const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [selectedVoiceURI, setSelectedVoiceURI] = useState<string>('');
+  const [autoListen, setAutoListen] = useState<boolean>(true);
+
+  const [messages, setMessages] = useState<DialogueMessage[]>([
+    {
+      id: 'init-1',
+      role: 'coach',
+      text: FOCUS_PREVIEWS.balanced.prompt
+    }
+  ]);
+  const [liveTranscript, setLiveTranscript] = useState<string>('');
+  const [typedReply, setTypedReply] = useState<string>('');
+  const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
+  const [isListening, setIsListening] = useState<boolean>(false);
+  const [isThinking, setIsThinking] = useState<boolean>(false);
+  const [elapsedSec, setElapsedSec] = useState<number>(0);
+  const [totalSpokenWords, setTotalSpokenWords] = useState<number>(0);
+  const [totalSpeakSeconds, setTotalSpeakSeconds] = useState<number>(0);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const cancelSpeechRef = useRef<(() => void) | null>(null);
+  const silenceTimerRef = useRef<number | null>(null);
+  const liveTranscriptRef = useRef<string>('');
+  const turnStartTimeRef = useRef<number>(0);
+  const threadEndRef = useRef<HTMLDivElement | null>(null);
+  const autoListenRef = useRef<boolean>(autoListen);
+  const voiceToneRef = useRef<VoiceToneId>(voiceTone);
+  const selectedVoiceURIRef = useRef<string>(selectedVoiceURI);
+  const activeFocusRef = useRef<CoachFocusArea>(activeFocus);
+  const messagesRef = useRef<DialogueMessage[]>(messages);
+
+  autoListenRef.current = autoListen;
+  voiceToneRef.current = voiceTone;
+  selectedVoiceURIRef.current = selectedVoiceURI;
+  activeFocusRef.current = activeFocus;
+  messagesRef.current = messages;
 
   const avatar = getAvatarUrl(SAMPLE_PROFILE.avatar_url, SAMPLE_PROFILE.full_name);
   const focusData = FOCUS_PREVIEWS[activeFocus];
+  const isActive = isSpeaking || isListening;
 
   useEffect(() => {
-    if (!isPlaying || activeTab !== 'coach') return;
-    const timer = window.setInterval(() => {
-      setElapsedSec((prev) => (prev >= 60 ? 0 : prev + 1));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [isPlaying, activeTab]);
-
-  useEffect(() => {
-    return () => {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-    };
+    const unsubscribe = subscribeToVoices((voices) => {
+      setAvailableVoices(voices);
+    });
+    return unsubscribe;
   }, []);
 
-  const handleToggleAudio = () => {
-    const next = !isPlaying;
-    setIsPlaying(next);
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      if (next) {
-        const utter = new SpeechSynthesisUtterance(focusData.prompt);
-        utter.rate = 0.96;
-        window.speechSynthesis.speak(utter);
-      }
+  useEffect(() => {
+    threadEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [messages, liveTranscript, isThinking]);
+
+  useEffect(() => {
+    if (!isActive || activeTab !== 'coach') return;
+    const timer = window.setInterval(() => {
+      setElapsedSec((prev) => (prev >= 60 ? 60 : prev + 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isActive, activeTab]);
+
+  const clearSilenceTimer = () => {
+    if (silenceTimerRef.current !== null) {
+      window.clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
     }
   };
 
+  const stopMicCapture = () => {
+    clearSilenceTimer();
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // Ignore already stopped error
+      }
+      recognitionRef.current = null;
+    }
+    setIsListening(false);
+  };
+
+  const stopCoachSpeech = () => {
+    cancelSpeechRef.current?.();
+    cancelSpeechRef.current = null;
+    stopSpeaking();
+    setIsSpeaking(false);
+  };
+
+  useEffect(() => {
+    return () => {
+      stopMicCapture();
+      stopCoachSpeech();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'coach') {
+      stopMicCapture();
+      stopCoachSpeech();
+    }
+  }, [activeTab]);
+
+  const submitCandidateReply = async (rawText: string, viaVoice: boolean) => {
+    const cleaned = rawText.trim();
+    if (!cleaned || isThinking) return;
+
+    stopMicCapture();
+    stopCoachSpeech();
+    setVoiceError(null);
+    setLiveTranscript('');
+    liveTranscriptRef.current = '';
+    if (!viaVoice) {
+      setTypedReply('');
+    }
+
+    const wordsInTurn = cleaned.split(/\s+/).filter(Boolean).length;
+    const turnSeconds = viaVoice
+      ? Math.max(2, Math.round((Date.now() - (turnStartTimeRef.current || Date.now())) / 1000))
+      : Math.max(3, Math.round(wordsInTurn / 2.2));
+
+    setTotalSpokenWords((prev) => prev + wordsInTurn);
+    setTotalSpeakSeconds((prev) => prev + turnSeconds);
+
+    const userMsg: DialogueMessage = {
+      id: `user-${Date.now()}`,
+      role: 'candidate',
+      text: cleaned
+    };
+    const nextHistory = [...messagesRef.current, userMsg];
+    setMessages(nextHistory);
+    setIsThinking(true);
+
+    try {
+      const currentFocusMeta = FOCUS_PREVIEWS[activeFocusRef.current];
+      const followUp = await generateDynamicFollowUp({
+        targetRole: 'Software Engineer',
+        pillar: currentFocusMeta.pillar,
+        question: currentFocusMeta.prompt,
+        answer: cleaned,
+        focusArea: activeFocusRef.current,
+        voiceTone: voiceToneRef.current,
+        conversationHistory: nextHistory.map((m) => ({
+          role: m.role === 'coach' ? 'coach' : 'candidate',
+          text: m.text
+        }))
+      });
+
+      const spokenReply = `${followUp.briefObservation} ${followUp.followUpQuestion}`.trim();
+      const coachMsg: DialogueMessage = {
+        id: `coach-${Date.now()}`,
+        role: 'coach',
+        observation: followUp.briefObservation,
+        text: followUp.followUpQuestion
+      };
+      setMessages((prev) => [...prev, coachMsg]);
+      setIsThinking(false);
+
+      // Speak the follow-up message aloud, then optionally resume microphone listening
+      speakTextWithTone(spokenReply, autoListenRef.current && viaVoice);
+    } catch {
+      setIsThinking(false);
+      setVoiceError('Could not generate a follow-up right now. Please try again.');
+    }
+  };
+
+  const startMicCapture = () => {
+    const SpeechRec = getSpeechRecognitionConstructor();
+    if (!SpeechRec) {
+      setVoiceError(
+        'Voice capture works in Chrome, Edge, or Safari. You can still type your reply below to hear follow-ups.'
+      );
+      return;
+    }
+
+    stopCoachSpeech();
+    clearSilenceTimer();
+    setVoiceError(null);
+    setLiveTranscript('');
+    liveTranscriptRef.current = '';
+    turnStartTimeRef.current = Date.now();
+
+    try {
+      const recognition = new SpeechRec();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = 'en-IN';
+
+      recognition.onresult = (event: any) => {
+        let finalText = '';
+        let interimText = '';
+        for (let i = 0; i < event.results.length; i++) {
+          const chunk = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalText += chunk + ' ';
+          } else {
+            interimText += chunk;
+          }
+        }
+        const combined = (finalText + interimText).trim();
+        liveTranscriptRef.current = combined;
+        setLiveTranscript(combined);
+
+        // Auto-submit after ~1.8s natural pause once speech is captured
+        clearSilenceTimer();
+        if (combined.length > 0 && autoListenRef.current) {
+          silenceTimerRef.current = window.setTimeout(() => {
+            const snapshot = liveTranscriptRef.current.trim();
+            if (snapshot) {
+              void submitCandidateReply(snapshot, true);
+            }
+          }, 1800);
+        }
+      };
+
+      recognition.onerror = (event: any) => {
+        const errType = event?.error;
+        if (errType === 'not-allowed' || errType === 'service-not-allowed') {
+          setVoiceError('Microphone access was blocked. Allow mic permission or type your answer below.');
+        } else if (errType === 'no-speech') {
+          setVoiceError('No speech detected. Click Speak or type your reply below.');
+        } else if (errType !== 'aborted') {
+          setVoiceError('Microphone paused. Click Speak to continue or type your reply below.');
+        }
+        clearSilenceTimer();
+        setIsListening(false);
+      };
+
+      recognition.onend = () => {
+        clearSilenceTimer();
+        setIsListening(false);
+      };
+
+      recognitionRef.current = recognition;
+      recognition.start();
+      setIsListening(true);
+    } catch {
+      setVoiceError('Unable to access microphone. Check browser permissions or type below.');
+      setIsListening(false);
+    }
+  };
+
+  const speakTextWithTone = (text: string, resumeMicAfter: boolean) => {
+    stopMicCapture();
+    stopCoachSpeech();
+    setVoiceError(null);
+    setIsSpeaking(true);
+
+    cancelSpeechRef.current = speakPrompt(text, {
+      tone: voiceToneRef.current,
+      voiceURI: selectedVoiceURIRef.current || undefined,
+      onStart: () => setIsSpeaking(true),
+      onEnd: () => {
+        setIsSpeaking(false);
+        if (resumeMicAfter && getSpeechRecognitionConstructor()) {
+          startMicCapture();
+        }
+      },
+      onError: (msg) => {
+        setIsSpeaking(false);
+        setVoiceError(msg);
+      }
+    });
+  };
+
+  const handleStartOrToggleVoiceSession = () => {
+    if (isSpeaking) {
+      stopCoachSpeech();
+      return;
+    }
+    if (isListening) {
+      const pending = liveTranscriptRef.current.trim();
+      if (pending) {
+        void submitCandidateReply(pending, true);
+      } else {
+        stopMicCapture();
+      }
+      return;
+    }
+
+    const latestCoachMsg =
+      [...messages].reverse().find((m) => m.role === 'coach')?.text || focusData.prompt;
+    speakTextWithTone(latestCoachMsg, autoListen);
+  };
+
+  const handleToggleMic = () => {
+    if (isListening) {
+      const pending = liveTranscriptRef.current.trim();
+      if (pending) {
+        void submitCandidateReply(pending, true);
+      } else {
+        stopMicCapture();
+      }
+      return;
+    }
+    startMicCapture();
+  };
+
+  const selectFocusPreview = (nextKey: CoachFocusArea, autoSpeak = false) => {
+    stopMicCapture();
+    stopCoachSpeech();
+    setActiveTab('coach');
+    setActiveFocus(nextKey);
+    setElapsedSec(0);
+    setTotalSpokenWords(0);
+    setTotalSpeakSeconds(0);
+    setLiveTranscript('');
+    liveTranscriptRef.current = '';
+    setTypedReply('');
+    setVoiceError(null);
+    setMessages([
+      {
+        id: `init-${nextKey}-${Date.now()}`,
+        role: 'coach',
+        text: FOCUS_PREVIEWS[nextKey].prompt
+      }
+    ]);
+    if (autoSpeak) {
+      speakTextWithTone(FOCUS_PREVIEWS[nextKey].prompt, false);
+    }
+  };
+
+  const handleSelectVoiceTone = (nextTone: VoiceToneId) => {
+    setVoiceTone(nextTone);
+    voiceToneRef.current = nextTone;
+    setVoiceError(null);
+    const previewLine = `${VOICE_TONES[nextTone].label} voice ready. ${
+      [...messages].reverse().find((m) => m.role === 'coach')?.text || focusData.prompt
+    }`;
+    speakTextWithTone(previewLine, false);
+  };
+
+  const liveWpm =
+    totalSpokenWords > 0 && totalSpeakSeconds >= 2
+      ? Math.round((totalSpokenWords / totalSpeakSeconds) * 60)
+      : null;
+
+  const displayClarity =
+    totalSpokenWords > 0
+      ? totalSpokenWords >= 22
+        ? 'Structured'
+        : totalSpokenWords >= 8
+        ? 'Clear'
+        : 'Concise'
+      : focusData.clarity;
+  const displayPacing = liveWpm !== null ? `${liveWpm} wpm` : focusData.pacing;
+  const displayComposure =
+    liveWpm !== null
+      ? liveWpm >= 105 && liveWpm <= 155
+        ? 'Steady'
+        : liveWpm > 155
+        ? 'Fast'
+        : 'Measured'
+      : focusData.composure;
+
   const formatTime = (sec: number) => `00:${sec.toString().padStart(2, '0')}`;
+  const currentToneMeta = VOICE_TONES[voiceTone];
 
   return (
     <div className="space-y-16 lg:space-y-24">
       {/* Interactive Atmospheric Studio Stage */}
       <div className="relative rounded-[28px] border border-border bg-white/85 shadow-soft overflow-hidden p-4 sm:p-6 lg:p-8">
-        {/* Soft Animated Gradient Orbs (Atmospheric Background) */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden"
-        >
+        {/* Soft Animated Gradient Orbs */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="animate-orb-slow absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[340px] h-[340px] sm:w-[480px] sm:h-[480px] rounded-full bg-[radial-gradient(circle_at_35%_35%,rgba(58,63,209,0.28),rgba(15,118,110,0.20)_45%,rgba(242,169,59,0.22)_78%,transparent_100%)] blur-3xl opacity-80" />
           <div className="animate-orb-reverse absolute -right-24 -top-24 w-72 h-72 rounded-full bg-[radial-gradient(circle,rgba(58,63,209,0.16),transparent_70%)] blur-2xl" />
           <div className="animate-orb-slow absolute -left-24 bottom-0 w-72 h-72 rounded-full bg-[radial-gradient(circle,rgba(242,169,59,0.16),transparent_70%)] blur-2xl" />
@@ -136,7 +489,7 @@ export const StudioShowcase: React.FC = () => {
             className="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-white/90 border border-border shadow-sm backdrop-blur"
           >
             {[
-              { id: 'coach' as ShowcaseTab, label: 'AI Voice Coach', icon: Mic },
+              { id: 'coach' as ShowcaseTab, label: 'AI Voice Assistant', icon: Mic },
               { id: 'presence' as ShowcaseTab, label: '60s Video Presence', icon: Video },
               { id: 'dossier' as ShowcaseTab, label: 'Readiness Dossier', icon: FileCheck2 }
             ].map((tab) => {
@@ -163,10 +516,22 @@ export const StudioShowcase: React.FC = () => {
           </div>
 
           <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/90 border border-border text-xs font-medium text-ink shadow-sm backdrop-blur">
-            <span className="w-2 h-2 rounded-full bg-status-good animate-pulse motion-reduce:animate-none" />
+            <span
+              className={`w-2 h-2 rounded-full ${
+                isListening
+                  ? 'bg-status-good animate-pulse'
+                  : isSpeaking
+                  ? 'bg-brand animate-pulse'
+                  : 'bg-status-good'
+              }`}
+            />
             <span>
               {activeTab === 'coach'
-                ? 'Live Voice Practice'
+                ? isListening
+                  ? 'Listening to You'
+                  : isSpeaking
+                  ? `${currentToneMeta.label} Speaking`
+                  : 'Live Voice Assistant'
                 : activeTab === 'presence'
                 ? 'On-Device Camera Guide'
                 : 'Verified Merit Profile'}
@@ -175,31 +540,139 @@ export const StudioShowcase: React.FC = () => {
         </div>
 
         {/* Center Floating Interactive Canvas */}
-        <div className="relative z-10 py-10 sm:py-14 flex items-center justify-center min-h-[340px]">
+        <div className="relative z-10 py-8 sm:py-10 flex items-center justify-center min-h-[380px]">
           {activeTab === 'coach' && (
-            <div
-              key={activeFocus}
-              className="animate-fade-up w-full max-w-md bg-white/95 backdrop-blur border border-border rounded-card p-5 sm:p-6 shadow-popover space-y-5"
-            >
-              <div className="flex items-start justify-between gap-3">
+            <div className="animate-fade-up w-full max-w-xl bg-white/95 backdrop-blur border border-border rounded-card p-5 sm:p-6 shadow-popover space-y-4">
+              {/* Header & Voice Tone Selector */}
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
-                    {focusData.label} • Question 01
+                    {focusData.label} • {currentToneMeta.label}
                   </p>
-                  <p className="text-sm font-semibold text-ink mt-1 leading-snug">
-                    &ldquo;{focusData.prompt}&rdquo;
-                  </p>
+                  <p className="text-xs text-ink-muted mt-0.5">{currentToneMeta.tagline}</p>
                 </div>
-                <Chip variant="good" size="sm" className="shrink-0">
-                  <span className="w-1.5 h-1.5 rounded-full bg-status-good mr-1.5" />
-                  Coach Active
+
+                <Chip
+                  variant={isListening ? 'good' : isSpeaking || isThinking ? 'indigo' : 'neutral'}
+                  size="sm"
+                  className="shrink-0"
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full mr-1.5 ${
+                      isListening
+                        ? 'bg-status-good animate-pulse'
+                        : isSpeaking || isThinking
+                        ? 'bg-brand animate-pulse'
+                        : 'bg-ink-muted'
+                    }`}
+                  />
+                  {isThinking
+                    ? 'Thinking...'
+                    : isListening
+                    ? 'Listening Live'
+                    : isSpeaking
+                    ? 'Coach Speaking'
+                    : 'Ready'}
                 </Chip>
+              </div>
+
+              {/* Voice Tone Pills + System Voice Dropdown */}
+              <div className="space-y-2 pb-3 border-b border-border-subtle">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted inline-flex items-center gap-1">
+                    <Volume2 className="w-3.5 h-3.5 text-brand" aria-hidden="true" />
+                    Coach Voice Tone
+                  </span>
+
+                  {availableVoices.length > 0 && (
+                    <select
+                      aria-label="Select device voice"
+                      value={selectedVoiceURI}
+                      onChange={(e) => setSelectedVoiceURI(e.target.value)}
+                      className="max-w-[200px] text-[11px] px-2.5 py-1 rounded-control border border-border bg-paper text-ink focus:outline-none focus:border-brand"
+                    >
+                      <option value="">Auto Best Voice</option>
+                      {availableVoices.slice(0, 12).map((v) => (
+                        <option key={v.voiceURI} value={v.voiceURI}>
+                          {v.name.replace(/Microsoft |Google /g, '')} ({v.lang})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {(Object.keys(VOICE_TONES) as VoiceToneId[]).map((toneId) => {
+                    const tone = VOICE_TONES[toneId];
+                    const selected = voiceTone === toneId;
+                    return (
+                      <button
+                        key={toneId}
+                        type="button"
+                        onClick={() => handleSelectVoiceTone(toneId)}
+                        className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                          selected
+                            ? 'bg-ink text-white border-ink shadow-sm'
+                            : 'bg-paper text-ink-muted border-border-subtle hover:text-ink hover:border-border'
+                        }`}
+                      >
+                        {tone.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Live Follow-Up Conversation Thread */}
+              <div className="max-h-52 overflow-y-auto space-y-2.5 pr-1">
+                {messages.map((msg) => (
+                  <div
+                    key={msg.id}
+                    className={`flex ${msg.role === 'candidate' ? 'justify-end' : 'justify-start'}`}
+                  >
+                    <div
+                      className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed ${
+                        msg.role === 'candidate'
+                          ? 'bg-ink text-white rounded-tr-sm'
+                          : 'bg-paper border border-border-subtle text-ink rounded-tl-sm'
+                      }`}
+                    >
+                      {msg.observation && (
+                        <p className="text-[11px] text-brand font-medium mb-1">
+                          {msg.observation}
+                        </p>
+                      )}
+                      <p>{msg.text}</p>
+                    </div>
+                  </div>
+                ))}
+
+                {liveTranscript && (
+                  <div className="flex justify-end">
+                    <div className="max-w-[88%] rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-xs sm:text-sm bg-brand-light border border-brand/25 text-ink">
+                      <span className="block text-[10px] font-semibold uppercase tracking-wider text-brand mb-0.5">
+                        Speaking live...
+                      </span>
+                      {liveTranscript}
+                    </div>
+                  </div>
+                )}
+
+                {isThinking && (
+                  <div className="flex justify-start">
+                    <div className="rounded-2xl rounded-tl-sm px-3.5 py-2 text-xs bg-paper border border-border-subtle text-ink-muted inline-flex items-center gap-2">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-brand" />
+                      <span>Preparing follow-up in {currentToneMeta.label} tone...</span>
+                    </div>
+                  </div>
+                )}
+                <div ref={threadEndRef} />
               </div>
 
               {/* Animated Voice Waveform Visualizer */}
               <div
                 aria-hidden="true"
-                className="h-20 px-3 flex items-end justify-between gap-1.5 rounded-control bg-paper border border-border-subtle py-3"
+                className="h-14 px-3 flex items-end justify-between gap-1.5 rounded-control bg-paper border border-border-subtle py-2.5"
               >
                 {WAVE_BARS.map((bar, idx) => (
                   <span
@@ -207,62 +680,100 @@ export const StudioShowcase: React.FC = () => {
                     style={{
                       height: `${bar.height}%`,
                       animationDelay: bar.delay,
-                      animationPlayState: isPlaying ? 'running' : 'paused'
+                      animationPlayState: isActive ? 'running' : 'paused'
                     }}
                     className={`flex-1 rounded-full bg-gradient-to-t ${bar.tone} ${
-                      isPlaying ? 'animate-wave-bar' : 'opacity-45 transition-opacity'
+                      isActive ? 'animate-wave-bar' : 'opacity-45 transition-opacity'
                     }`}
                   />
                 ))}
               </div>
 
-              {/* Calm Presence Readouts (Non-technical) */}
+              {voiceError && (
+                <div
+                  role="alert"
+                  className="p-2.5 rounded-control bg-status-errorBg border border-status-error/30 text-status-error text-xs flex items-start gap-2"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{voiceError}</span>
+                </div>
+              )}
+
+              {/* Quick Text Fallback + Follow-Up Reply */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void submitCandidateReply(typedReply, false);
+                }}
+                className="flex items-center gap-2"
+              >
+                <input
+                  type="text"
+                  value={typedReply}
+                  onChange={(e) => setTypedReply(e.target.value)}
+                  placeholder="Speak with the mic or type a reply for a live follow-up..."
+                  className="flex-1 min-h-[40px] px-3.5 py-2 text-xs sm:text-sm bg-paper border border-border rounded-full text-ink placeholder:text-ink-muted/70 focus:outline-none focus:border-brand focus:bg-white transition-colors"
+                />
+                <button
+                  type="submit"
+                  disabled={!typedReply.trim() || isThinking}
+                  aria-label="Send reply to voice assistant"
+                  className="w-10 h-10 rounded-full bg-ink text-white hover:bg-brand disabled:opacity-40 flex items-center justify-center shrink-0 transition-colors"
+                >
+                  <Send className="w-4 h-4" />
+                </button>
+              </form>
+
+              {/* Calm Presence Readouts */}
               <div className="grid grid-cols-3 gap-3 py-2 border-y border-border-subtle">
                 <div>
                   <p className="text-[11px] uppercase tracking-wider font-semibold text-ink-muted">
                     Clarity
                   </p>
-                  <p className="font-serif text-lg font-semibold text-ink mt-0.5">
-                    {focusData.clarity}
+                  <p className="font-serif text-base sm:text-lg font-semibold text-ink mt-0.5">
+                    {displayClarity}
                   </p>
                 </div>
                 <div>
                   <p className="text-[11px] uppercase tracking-wider font-semibold text-ink-muted">
                     Pacing
                   </p>
-                  <p className="font-serif text-lg font-semibold text-ink mt-0.5">
-                    {focusData.pacing}
+                  <p className="font-serif text-base sm:text-lg font-semibold text-ink mt-0.5">
+                    {displayPacing}
                   </p>
                 </div>
                 <div>
                   <p className="text-[11px] uppercase tracking-wider font-semibold text-ink-muted">
                     Composure
                   </p>
-                  <p className="font-serif text-lg font-semibold text-status-good mt-0.5">
-                    {focusData.composure}
+                  <p className="font-serif text-base sm:text-lg font-semibold text-status-good mt-0.5">
+                    {displayComposure}
                   </p>
                 </div>
               </div>
 
-              {/* Audio Sample Playback Controls */}
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
+              {/* Voice Assistant Action Controls */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setElapsedSec(0)}
-                    aria-label="Restart sample preview"
+                    onClick={() => selectFocusPreview(activeFocus, false)}
+                    aria-label="Reset conversation"
+                    title="Reset conversation"
                     className="w-9 h-9 rounded-full flex items-center justify-center text-ink-muted hover:text-ink hover:bg-paper transition-colors"
                   >
-                    <SkipBack className="w-4 h-4" />
+                    <RotateCcw className="w-4 h-4" />
                   </button>
 
                   <button
                     type="button"
-                    onClick={handleToggleAudio}
-                    aria-label={isPlaying ? 'Pause coaching preview' : 'Play coaching preview'}
-                    className="w-11 h-11 rounded-full bg-ink text-white hover:bg-brand flex items-center justify-center shadow-sm transition-colors"
+                    onClick={handleStartOrToggleVoiceSession}
+                    disabled={isThinking}
+                    aria-label={isSpeaking ? 'Stop coach voice' : 'Start live voice coach'}
+                    title={isSpeaking ? 'Stop coach voice' : 'Listen & converse'}
+                    className="w-11 h-11 rounded-full bg-ink text-white hover:bg-brand flex items-center justify-center shadow-sm transition-colors disabled:opacity-50"
                   >
-                    {isPlaying ? (
+                    {isSpeaking ? (
                       <Pause className="w-4 h-4 fill-current" />
                     ) : (
                       <Play className="w-4 h-4 fill-current ml-0.5" />
@@ -271,25 +782,59 @@ export const StudioShowcase: React.FC = () => {
 
                   <button
                     type="button"
+                    onClick={handleToggleMic}
+                    disabled={isThinking}
+                    aria-label={isListening ? 'Send spoken answer' : 'Speak answer'}
+                    className={`min-h-[40px] px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
+                      isListening
+                        ? 'bg-status-errorBg text-status-error border-status-error/30 hover:bg-[#FADCDC]'
+                        : 'bg-brand-light text-brand border-brand/25 hover:bg-[#DFE1F9]'
+                    }`}
+                  >
+                    {isListening ? (
+                      <>
+                        <Square className="w-3.5 h-3.5 fill-current" />
+                        <span>Done Speaking</span>
+                      </>
+                    ) : (
+                      <>
+                        <Mic className="w-3.5 h-3.5" />
+                        <span>Speak Reply</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => {
-                      const keys = Object.keys(FOCUS_PREVIEWS);
+                      const keys = Object.keys(FOCUS_PREVIEWS) as CoachFocusArea[];
                       const nextKey = keys[(keys.indexOf(activeFocus) + 1) % keys.length];
-                      setActiveFocus(nextKey);
+                      selectFocusPreview(nextKey, isSpeaking);
                     }}
-                    aria-label="Next coaching prompt"
+                    aria-label="Next coaching topic"
+                    title="Next topic"
                     className="w-9 h-9 rounded-full flex items-center justify-center text-ink-muted hover:text-ink hover:bg-paper transition-colors"
                   >
                     <SkipForward className="w-4 h-4" />
                   </button>
                 </div>
 
-                <div className="text-right">
-                  <span className="inline-block font-mono text-xs font-medium text-ink bg-paper border border-border-subtle px-2.5 py-1 rounded-control">
-                    {formatTime(elapsedSec)}
-                  </span>
-                  <p className="text-[10px] text-ink-muted mt-0.5 uppercase tracking-wider">
-                    Target 01:00
-                  </p>
+                <div className="flex items-center gap-3 shrink-0">
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-ink-muted cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={autoListen}
+                      onChange={(e) => setAutoListen(e.target.checked)}
+                      className="rounded border-border text-brand focus:ring-brand"
+                    />
+                    Auto-mic
+                  </label>
+
+                  <div className="text-right">
+                    <span className="inline-block font-mono text-xs font-medium text-ink bg-paper border border-border-subtle px-2.5 py-1 rounded-control">
+                      {formatTime(elapsedSec)}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -302,7 +847,6 @@ export const StudioShowcase: React.FC = () => {
                   aria-hidden="true"
                   className="absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,rgba(58,63,209,0.55),rgba(15,118,110,0.35)_55%,rgba(20,23,43,0.95)_100%)]"
                 />
-                {/* Eye-level framing guide */}
                 <div className="absolute inset-x-6 top-1/3 border-t border-dashed border-white/40 pointer-events-none" />
                 <span className="absolute top-3 left-3 text-[11px] text-white/85 bg-white/10 backdrop-blur px-2.5 py-1 rounded-full">
                   Eye-level guide
@@ -373,38 +917,38 @@ export const StudioShowcase: React.FC = () => {
           )}
         </div>
 
-        {/* Bottom Floating Mode Strip (Inspired by Reference Screenshot 2) */}
+        {/* Bottom Floating Mode Strip */}
         <div className="relative z-10 rounded-control sm:rounded-full bg-white/90 backdrop-blur border border-border p-2 sm:px-4 sm:py-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 shadow-sm">
           <div className="flex flex-wrap items-center gap-1">
-            {Object.entries(FOCUS_PREVIEWS).map(([key, item]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => {
-                  setActiveTab('coach');
-                  setActiveFocus(key);
-                }}
-                className={`min-h-[38px] px-3 py-1 rounded-full text-xs font-medium transition-colors ${
-                  activeFocus === key && activeTab === 'coach'
-                    ? 'text-ink font-semibold bg-paper'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
+            {(Object.keys(FOCUS_PREVIEWS) as CoachFocusArea[]).map((key) => {
+              const item = FOCUS_PREVIEWS[key];
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => selectFocusPreview(key, false)}
+                  className={`min-h-[38px] px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+                    activeFocus === key && activeTab === 'coach'
+                      ? 'text-ink font-semibold bg-paper'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
 
           <Link to="/coach" className="inline-flex">
             <Button variant="primary" size="sm" className="w-full sm:w-auto !rounded-full">
-              Start Practice
+              Full AI Coach Session
               <ArrowRight className="w-3.5 h-3.5" />
             </Button>
           </Link>
         </div>
       </div>
 
-      {/* Two-Column Soft Pastel Bento Feature Showcase (Inspired by Reference Screenshots 3 & 5) */}
+      {/* Two-Column Soft Pastel Bento Feature Showcase */}
       <div className="space-y-8">
         <div className="text-center max-w-2xl mx-auto space-y-3">
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand">

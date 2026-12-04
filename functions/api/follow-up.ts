@@ -8,7 +8,20 @@ interface FollowUpRequest {
   question: string;
   answer: string;
   focusArea?: string;
+  voiceTone?: string;
+  conversationHistory?: Array<{ role: 'coach' | 'candidate'; text: string }>;
 }
+
+const TONE_GUIDANCE: Record<string, string> = {
+  'calm-mentor':
+    'Tone: Calm Mentor — measured, warm, reflective. Acknowledge one specific point calmly and ask a thoughtful follow-up about trade-offs or judgment.',
+  'executive-challenger':
+    'Tone: Executive Challenger — direct, crisp, high-bar. Skip pleasantries, challenge any vague claim, and ask for concrete numbers, constraints, or ownership.',
+  'warm-encourager':
+    'Tone: Warm Encourager — supportive and confidence-building. Reinforce one clear strength in how they framed their point, then gently invite a deeper concrete example.',
+  'crisp-interviewer':
+    'Tone: Crisp Interviewer — neutral, structured hiring-panel voice. Briefly note what they covered and probe on alternatives considered or measurable outcomes.'
+};
 
 export const onRequestPost = async (context: { request: Request; env: Env }) => {
   try {
@@ -18,6 +31,8 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
     const question = (body.question || '').trim();
     const answer = (body.answer || '').trim();
     const focusArea = (body.focusArea || 'balanced').trim();
+    const voiceTone = (body.voiceTone || 'calm-mentor').trim();
+    const history = Array.isArray(body.conversationHistory) ? body.conversationHistory.slice(-6) : [];
 
     if (!question || !answer) {
       return new Response(
@@ -34,20 +49,28 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
       );
     }
 
-    const prompt = `You are a sharp, supportive executive presence & career coach conducting a live conversation for a "${targetRole}" candidate (Pillar: ${pillar}, Focus: ${focusArea}).
+    const toneInstruction = TONE_GUIDANCE[voiceTone] || TONE_GUIDANCE['calm-mentor'];
+    const historyBlock =
+      history.length > 0
+        ? `\nRecent conversation turns:\n${history
+            .map((h) => `${h.role === 'coach' ? 'Coach' : 'Candidate'}: ${h.text}`)
+            .join('\n')}\n`
+        : '';
 
-The candidate just answered this question:
-Question: ${question}
-Candidate's Answer: ${answer}
+    const prompt = `You are a sharp, supportive executive presence & career coach conducting a live voice conversation for a "${targetRole}" candidate (Pillar: ${pillar}, Focus: ${focusArea}).
+${toneInstruction}
 
-Your task: Ask ONE concise, realistic follow-up probe (max 2 sentences) reacting directly to what they actually said.
-- Do NOT praise generically ("Great answer!"). Give a 1-sentence grounded observation on what they emphasized or left vague.
-- Challenge or deepen their thinking naturally—for example: ask what happened when someone disagreed, why they didn't take an alternative path, or ask for a concrete example if their answer stayed abstract.
+Initial Question: ${question}${historyBlock}
+Candidate's Latest Spoken Answer: ${answer}
+
+Your task: Respond naturally as a live voice assistant with ONE concise observation and ONE realistic follow-up probe (max 2 sentences total, easy to listen to aloud).
+- Do NOT praise generically ("Great answer!"). Give a 1-sentence grounded observation reacting directly to what they actually said.
+- Deepen or challenge their thinking naturally—for example: ask what happened when someone disagreed, why they didn't take an alternative path, or ask for a concrete example if their answer stayed abstract.
 - Never provide a scripted answer for them.
 
 Return ONLY valid JSON:
 {
-  "briefObservation": "1 concise sentence acknowledging their specific point",
+  "briefObservation": "1 concise sentence reacting to their specific point in the chosen tone",
   "followUpQuestion": "1 sharp follow-up question tailored directly to their response"
 }`;
 

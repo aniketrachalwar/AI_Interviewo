@@ -35,19 +35,16 @@ import { CameraPresenceMirror } from '../components/coach/CameraPresenceMirror';
 import { ReadinessReport } from '../components/coach/ReadinessReport';
 import { SAMPLE_PROFILE } from '../lib/mockData';
 import { Card, Button, Input, Select, Textarea, Chip, EmptyState } from '../components/ui';
+import {
+  BrowserSpeechRecognition,
+  VOICE_TONES,
+  VoiceToneId,
+  getSpeechRecognitionConstructor,
+  speakPrompt,
+  stopSpeaking
+} from '../lib/speechHelper';
 
 type Stage = 'setup' | 'interview' | 'evaluating' | 'report';
-
-interface BrowserSpeechRecognition {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  onresult: ((event: any) => void) | null;
-  onerror: ((event: any) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-}
 
 const FOCUS_OPTIONS: Array<{ id: CoachFocusArea; title: string; desc: string }> = [
   {
@@ -112,6 +109,7 @@ export const Coach: React.FC = () => {
   // Voice capabilities
   const [isListening, setIsListening] = useState(false);
   const [voiceOutputEnabled, setVoiceOutputEnabled] = useState(true);
+  const [voiceTone, setVoiceTone] = useState<VoiceToneId>('calm-mentor');
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
 
   // Results & history
@@ -135,19 +133,13 @@ export const Coach: React.FC = () => {
   useEffect(() => {
     return () => {
       stopListening();
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopSpeaking();
     };
   }, []);
 
-  const speakQuestion = (text: string) => {
-    if (!voiceOutputEnabled || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 0.98;
-    utterance.pitch = 1.0;
-    window.speechSynthesis.speak(utterance);
+  const speakQuestion = (text: string, toneOverride?: VoiceToneId) => {
+    if (!voiceOutputEnabled) return;
+    speakPrompt(text, { tone: toneOverride ?? voiceTone });
   };
 
   const stopListening = () => {
@@ -168,8 +160,7 @@ export const Coach: React.FC = () => {
       return;
     }
 
-    const SpeechRec =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const SpeechRec = getSpeechRecognitionConstructor();
 
     if (!SpeechRec) {
       setError('Voice dictation is not supported in this browser. Please type your response below.');
@@ -360,7 +351,8 @@ export const Coach: React.FC = () => {
           pillar: currentQ.pillar,
           question: currentQ.question,
           answer: mainText,
-          focusArea
+          focusArea,
+          voiceTone
         });
         setActiveFollowUp(probe);
         setCurrentAnswer('');
@@ -513,6 +505,36 @@ export const Coach: React.FC = () => {
                         {selected && (
                           <CheckCircle2 className="w-4 h-4 text-brand shrink-0 mt-0.5" aria-hidden="true" />
                         )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Voice Tone Selection */}
+              <div className="space-y-2.5">
+                <p className="block text-sm font-medium text-ink">Coach Voice &amp; Follow-Up Tone</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {(Object.keys(VOICE_TONES) as VoiceToneId[]).map((toneId) => {
+                    const tone = VOICE_TONES[toneId];
+                    const selected = voiceTone === toneId;
+                    return (
+                      <button
+                        key={toneId}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => {
+                          setVoiceTone(toneId);
+                          speakQuestion(`${tone.label} voice ready.`, toneId);
+                        }}
+                        className={`text-left p-3 rounded-control border transition-colors ${
+                          selected
+                            ? 'border-brand bg-brand-light/70'
+                            : 'border-border bg-white hover:bg-paper'
+                        }`}
+                      >
+                        <p className="text-xs font-semibold text-ink">{tone.label}</p>
+                        <p className="text-[11px] text-ink-muted mt-0.5 leading-snug">{tone.tagline}</p>
                       </button>
                     );
                   })}
