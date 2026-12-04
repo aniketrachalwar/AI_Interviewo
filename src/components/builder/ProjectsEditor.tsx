@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { FolderGit2, Plus, Trash2, Globe, Github, ChevronDown, ChevronUp } from 'lucide-react';
 import { Project } from '../../types/database';
+import { Button, Card, Input, Textarea } from '../ui';
 
 interface ProjectsEditorProps {
   projects: Project[];
@@ -37,35 +38,31 @@ export const ProjectsEditor: React.FC<ProjectsEditorProps> = ({ projects, onChan
   };
 
   return (
-    <div className="bg-white border border-border rounded-lg p-5 space-y-4">
-      <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
+    <Card padding="md" className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border-subtle">
         <div>
-          <h3 className="text-sm font-semibold text-text-primary flex items-center gap-2">
+          <h3 className="font-serif text-lg font-semibold text-ink flex items-center gap-2">
             <FolderGit2 className="w-4 h-4 text-brand" />
-            Projects & Portfolio
+            Projects &amp; Portfolio
           </h3>
-          <p className="text-xs text-text-secondary">
-            Showcase technical applications, open-source work, or systems you built.
+          <p className="text-xs text-ink-muted mt-0.5">
+            Showcase real projects, initiatives, or work samples you built.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={addProject}
-          className="px-3 py-1.5 text-xs font-semibold bg-brand text-white rounded-full hover:bg-brand-hover transition-colors flex items-center gap-1"
-        >
+        <Button type="button" variant="primary" size="sm" onClick={addProject}>
           <Plus className="w-3.5 h-3.5" />
           Add project
-        </button>
+        </Button>
       </div>
 
       {projects.length === 0 ? (
-        <div className="text-center py-8 border border-dashed border-border rounded-lg">
-          <FolderGit2 className="w-8 h-8 text-text-muted mx-auto mb-2" />
-          <p className="text-xs text-text-secondary">No portfolio projects listed yet.</p>
+        <div className="text-center py-8 border border-dashed border-border-dark rounded-control bg-paper/50">
+          <FolderGit2 className="w-7 h-7 text-ink-muted mx-auto mb-2" />
+          <p className="text-sm text-ink-muted">No portfolio projects listed yet.</p>
           <button
             type="button"
             onClick={addProject}
-            className="mt-2 text-xs font-semibold text-brand hover:underline"
+            className="mt-2 min-h-[40px] px-3 text-xs font-semibold text-brand hover:underline"
           >
             + Add a project
           </button>
@@ -77,106 +74,90 @@ export const ProjectsEditor: React.FC<ProjectsEditorProps> = ({ projects, onChan
             return (
               <div
                 key={proj.id || index}
-                className="border border-border rounded-lg overflow-hidden transition-colors"
+                className="border border-border rounded-control overflow-hidden bg-white"
               >
                 <div
-                  className="px-4 py-3 bg-[#F9F9F8] flex items-center justify-between cursor-pointer hover:bg-[#F3F6F8]"
+                  className="px-4 py-3 bg-paper flex items-center justify-between cursor-pointer hover:bg-border-subtle/60 transition-colors"
                   onClick={() => setExpandedId(isExpanded ? null : proj.id)}
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded bg-[#EBF4FD] text-brand flex items-center justify-center font-semibold text-xs">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-8 h-8 rounded-[10px] bg-brand-light text-brand flex items-center justify-center font-semibold text-xs shrink-0">
                       {index + 1}
                     </div>
-                    <div>
-                      <h4 className="text-xs font-semibold text-text-primary">{proj.title || 'Project Name'}</h4>
-                      <p className="text-[11px] text-text-secondary">
-                        {proj.tech_stack?.length ? proj.tech_stack.join(' • ') : 'Technologies not specified'}
+                    <div className="min-w-0">
+                      <h4 className="text-sm font-semibold text-ink truncate">
+                        {proj.title || 'Project Name'}
+                      </h4>
+                      <p className="text-xs text-ink-muted truncate">
+                        {proj.tech_stack?.length ? proj.tech_stack.join(' · ') : 'Tools not specified'}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         removeProject(proj.id);
                       }}
-                      className="p-1 text-text-muted hover:text-red-600 transition-colors"
+                      className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-control text-ink-muted hover:text-status-error hover:bg-status-errorBg transition-colors"
                       title="Delete project"
+                      aria-label="Delete project"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
-                    {isExpanded ? <ChevronUp className="w-4 h-4 text-text-muted" /> : <ChevronDown className="w-4 h-4 text-text-muted" />}
+                    <span className="p-1.5 text-ink-muted">
+                      {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                    </span>
                   </div>
                 </div>
 
                 {isExpanded && (
-                  <div className="p-4 space-y-3 bg-white border-t border-border-subtle">
-                    <div>
-                      <label className="block text-xs font-semibold text-text-primary mb-1">Project Name *</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Real-Time Stream Processing Engine"
-                        value={proj.title}
-                        onChange={(e) => updateProject(proj.id, { title: e.target.value })}
-                        className="w-full px-3 py-1.5 text-xs border border-border rounded-md focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand text-text-primary"
+                  <div className="p-4 space-y-4 bg-white border-t border-border-subtle">
+                    <Input
+                      label="Project Name *"
+                      type="text"
+                      placeholder="e.g. Resilient Payment Webhook Dispatcher"
+                      value={proj.title}
+                      onChange={(e) => updateProject(proj.id, { title: e.target.value })}
+                    />
+
+                    <Input
+                      label="Skills & Tools Used (comma separated)"
+                      type="text"
+                      placeholder="e.g. Java, TypeScript, Design"
+                      value={proj.tech_stack ? proj.tech_stack.join(', ') : ''}
+                      onChange={(e) => handleTechStackChange(proj.id, e.target.value)}
+                    />
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Input
+                        label="Project Demo URL"
+                        type="url"
+                        placeholder="https://example.com"
+                        value={proj.live_url}
+                        onChange={(e) => updateProject(proj.id, { live_url: e.target.value })}
+                        leadingIcon={<Globe className="w-4 h-4" />}
+                      />
+
+                      <Input
+                        label="Project Link / GitHub URL"
+                        type="url"
+                        placeholder="https://github.com/user/project"
+                        value={proj.repo_url}
+                        onChange={(e) => updateProject(proj.id, { repo_url: e.target.value })}
+                        leadingIcon={<Github className="w-4 h-4" />}
                       />
                     </div>
 
-                    <div>
-                      <label className="block text-xs font-semibold text-text-primary mb-1">
-                        Technologies Used (comma separated)
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Go, Kafka, Docker, Prometheus"
-                        value={proj.tech_stack ? proj.tech_stack.join(', ') : ''}
-                        onChange={(e) => handleTechStackChange(proj.id, e.target.value)}
-                        className="w-full px-3 py-1.5 text-xs border border-border rounded-md focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand text-text-primary"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-text-primary mb-1">Project Demo URL</label>
-                        <div className="relative">
-                          <Globe className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-2.5" />
-                          <input
-                            type="url"
-                            placeholder="https://example.com"
-                            value={proj.live_url}
-                            onChange={(e) => updateProject(proj.id, { live_url: e.target.value })}
-                            className="w-full pl-8 pr-3 py-1.5 text-xs border border-border rounded-md focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand text-text-primary"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-text-primary mb-1">Source Repository URL</label>
-                        <div className="relative">
-                          <Github className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-2.5" />
-                          <input
-                            type="url"
-                            placeholder="https://github.com/user/project"
-                            value={proj.repo_url}
-                            onChange={(e) => updateProject(proj.id, { repo_url: e.target.value })}
-                            className="w-full pl-8 pr-3 py-1.5 text-xs border border-border rounded-md focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand text-text-primary"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-text-primary mb-1">Description & Architecture</label>
-                      <textarea
-                        rows={3}
-                        placeholder="Detail the technical architecture, problem statement, performance benchmarks, and results..."
-                        value={proj.description}
-                        onChange={(e) => updateProject(proj.id, { description: e.target.value })}
-                        className="w-full px-3 py-2 text-xs border border-border rounded-md focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand text-text-primary"
-                      />
-                    </div>
+                    <Textarea
+                      label="Description & Impact"
+                      rows={3}
+                      placeholder="Describe the problem you solved, decisions made, and measurable outcome..."
+                      value={proj.description}
+                      onChange={(e) => updateProject(proj.id, { description: e.target.value })}
+                    />
                   </div>
                 )}
               </div>
@@ -184,6 +165,6 @@ export const ProjectsEditor: React.FC<ProjectsEditorProps> = ({ projects, onChan
           })}
         </div>
       )}
-    </div>
+    </Card>
   );
 };

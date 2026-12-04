@@ -1,5 +1,11 @@
 import { Endorsement, Profile } from '../types/database';
-import { getLocalProfiles, isSupabaseConfigured, saveLocalProfile, supabase } from './supabaseClient';
+import {
+  getLocalProfiles,
+  isSupabaseConfigured,
+  normalizeProfile,
+  saveLocalProfile,
+  supabase
+} from './supabaseClient';
 import { SAMPLE_DIRECTORY_PROFILES } from './mockData';
 
 const LOCAL_ENDORSEMENTS_KEY = 'caliber_endorsements';
@@ -61,10 +67,15 @@ export function evaluateEndorsementEligibility(
   if (!endorser) {
     return {
       eligible: false,
-      reason: 'Sign in and build your Caliber Score to endorse peers.'
+      reason: 'Sign in and build your Readiness Score to endorse peers.'
     };
   }
-  if (endorser.id === endorsee.id || endorser.username.toLowerCase() === endorsee.username.toLowerCase()) {
+  const endorserUsername = (endorser.username || '').trim().toLowerCase();
+  const endorseeUsername = (endorsee.username || '').trim().toLowerCase();
+  if (
+    endorser.id === endorsee.id ||
+    (endorserUsername && endorseeUsername && endorserUsername === endorseeUsername)
+  ) {
     return {
       eligible: false,
       reason: 'You cannot endorse your own dossier.'
@@ -76,7 +87,7 @@ export function evaluateEndorsementEligibility(
   if (myScore <= targetScore) {
     return {
       eligible: false,
-      reason: `Merit Rule: Your Caliber Score (${myScore}) must be strictly higher than ${endorsee.full_name}'s (${targetScore}) to endorse.`
+      reason: `Merit Rule: Your Readiness Score (${myScore}) must be strictly higher than ${endorsee.full_name}'s (${targetScore}) to endorse.`
     };
   }
 
@@ -105,7 +116,7 @@ export async function listTalentDirectory(filters?: {
       .limit(100);
 
     if (!error && Array.isArray(data) && data.length > 0) {
-      profiles = data as Profile[];
+      profiles = data.map((row) => normalizeProfile(row as Partial<Profile> & { id: string }));
     }
   }
 

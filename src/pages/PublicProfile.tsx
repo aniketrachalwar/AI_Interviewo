@@ -23,6 +23,7 @@ import { getProfileByUsername } from '../lib/supabaseClient';
 import { Endorsement, Profile } from '../types/database';
 import { getAvatarUrl, generateInitialsAvatar } from '../lib/avatarHelper';
 import { ScoreBadge } from '../components/common/ScoreBadge';
+import { ScoreRing } from '../components/common/ScoreRing';
 import { VideoPlayer } from '../components/profile/VideoPlayer';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -30,6 +31,8 @@ import {
   evaluateEndorsementEligibility,
   getProfileEndorsements
 } from '../lib/endorsementService';
+import { calculateProfileScore } from '../lib/scoreCalculator';
+import { Button, Card, Chip, EmptyState, Input, Skeleton } from '../components/ui';
 
 export const PublicProfile: React.FC = () => {
   const { username } = useParams<{ username: string }>();
@@ -73,8 +76,8 @@ export const PublicProfile: React.FC = () => {
     if (navigator.share) {
       try {
         await navigator.share({
-          title: `${profile?.full_name || 'Candidate'} — Caliber Readiness Dossier`,
-          text: `View ${profile?.full_name}'s Readiness Dossier and 60-second video introduction on Caliber.`,
+          title: `${profile?.full_name || 'Candidate'} — AI Interviewo Readiness Dossier`,
+          text: `View ${profile?.full_name}'s Readiness Dossier and 60-second video introduction on AI Interviewo.`,
           url
         });
         return;
@@ -94,47 +97,66 @@ export const PublicProfile: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center bg-canvas">
-        <div className="w-8 h-8 border-3 border-brand border-t-transparent rounded-full animate-spin"></div>
-        <p className="mt-3 text-xs font-medium text-text-secondary">Loading profile...</p>
+      <div className="min-h-screen bg-paper py-8 sm:py-12">
+        <div className="max-w-[920px] mx-auto px-4 sm:px-6 space-y-5" aria-busy="true" aria-label="Loading dossier">
+          <Card padding="lg" className="space-y-4">
+            <div className="flex items-center gap-4">
+              <Skeleton className="w-24 h-24 rounded-full shrink-0" />
+              <div className="space-y-2 flex-1">
+                <Skeleton className="h-7 w-56" />
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-4 w-3/4" />
+              </div>
+            </div>
+          </Card>
+          <Card padding="lg" className="space-y-3">
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="aspect-video w-full" />
+          </Card>
+        </div>
       </div>
     );
   }
 
   if (!profile) {
     return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center px-4 text-center bg-canvas">
-        <div className="w-14 h-14 bg-white border border-border rounded-full flex items-center justify-center text-text-muted mb-3">
-          <Briefcase className="w-6 h-6" />
-        </div>
-        <h2 className="text-lg font-semibold text-text-primary">Dossier Not Found</h2>
-        <p className="text-xs text-text-secondary mt-1 max-w-sm">
-          No Readiness Dossier was found for <strong className="text-text-primary">@{username}</strong>.
-        </p>
-        <div className="mt-5 flex gap-3">
-          <Link
-            to="/"
-            className="px-4 py-1.5 text-xs font-semibold text-text-secondary bg-white border border-border hover:bg-[#F3F6F8] rounded-full transition-colors"
-          >
-            Home
-          </Link>
-          <Link
-            to="/u/rohankulkarni"
-            className="px-4 py-1.5 text-xs font-semibold text-white bg-brand hover:bg-brand-hover rounded-full transition-colors"
-          >
-            View Sample Dossier
-          </Link>
+      <div className="min-h-[75vh] bg-paper flex items-center justify-center px-4 py-12">
+        <div className="max-w-md w-full">
+          <EmptyState
+            icon={<Briefcase className="w-6 h-6" />}
+            title="Dossier Not Found"
+            description={`No Readiness Dossier was found for @${username}.`}
+            action={
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <Link to="/">
+                  <Button variant="outline" size="sm">
+                    Home
+                  </Button>
+                </Link>
+                <Link to="/u/rohankulkarni">
+                  <Button variant="primary" size="sm">
+                    View Sample Dossier
+                  </Button>
+                </Link>
+              </div>
+            }
+          />
         </div>
       </div>
     );
   }
 
-  const isOwner = user?.id === profile.id || user?.username?.toLowerCase() === profile.username.toLowerCase();
+  const isOwner =
+    user?.id === profile.id ||
+    (Boolean(user?.username) &&
+      Boolean(profile.username) &&
+      user!.username.toLowerCase() === profile.username.toLowerCase());
   const avatar = getAvatarUrl(profile.avatar_url, profile.full_name);
   const eligibility = evaluateEndorsementEligibility(
     isAuthenticated ? currentUserProfile : null,
     profile
   );
+  const scoreBreakdown = calculateProfileScore(profile, undefined, endorsements.length);
 
   const handleConfirmEndorse = async (skill: string) => {
     if (!currentUserProfile || !profile) return;
@@ -167,63 +189,150 @@ export const PublicProfile: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-canvas py-6 sm:py-8 print:py-0 print:bg-white">
-      <div className="max-w-[860px] mx-auto px-4 sm:px-6 cv-print-container space-y-4">
-        
-        {/* Floating Action Bar (Hidden in Print) */}
-        <div className="no-print bg-white border border-border rounded-lg p-3 flex flex-wrap items-center justify-between gap-3 shadow-card">
-          <div className="flex items-center gap-2 text-xs text-text-secondary">
-            <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
+    <div className="min-h-screen bg-paper py-6 sm:py-10 print:py-0 print:bg-white">
+      <div className="max-w-[920px] mx-auto px-4 sm:px-6 cv-print-container space-y-5 print:space-y-4">
+        {/* Top Action Bar (Hidden in Print) */}
+        <div className="no-print bg-white border border-border rounded-card p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3 shadow-soft">
+          <div className="flex items-center gap-2 text-xs sm:text-sm text-ink-muted">
+            <span className="w-2 h-2 rounded-full bg-status-good" aria-hidden="true" />
             <span>Readiness Dossier:</span>
             <span className="font-mono text-brand font-medium">/u/{profile.username}</span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {isOwner && (
-              <Link
-                to="/builder"
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-text-primary bg-white hover:bg-[#F3F6F8] border border-border rounded-full transition-colors"
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-                Edit Dossier
+              <Link to="/builder">
+                <Button variant="outline" size="sm">
+                  <Edit3 className="w-3.5 h-3.5" />
+                  Edit Dossier
+                </Button>
               </Link>
             )}
 
-            <button
+            <Button
+              variant="outline"
+              size="sm"
               onClick={handleShare}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-text-primary bg-white hover:bg-[#F3F6F8] border border-border rounded-full transition-colors"
-              title="Share profile link"
+              title="Share dossier link"
             >
               {copied ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-600" />
-                  <span className="text-emerald-700">Link Copied</span>
+                  <Check className="w-3.5 h-3.5 text-status-good" />
+                  <span className="text-status-good">Link Copied</span>
                 </>
               ) : (
                 <>
-                  <Share2 className="w-3.5 h-3.5 text-text-secondary" />
+                  <Share2 className="w-3.5 h-3.5 text-ink-muted" />
                   <span>Share</span>
                 </>
               )}
-            </button>
+            </Button>
 
-            <button
+            <Button
+              variant="primary"
+              size="sm"
               onClick={handlePrint}
-              className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-brand hover:bg-brand-hover rounded-full transition-colors shadow-sm"
               title="Export clean PDF Resume"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Print to PDF</span>
-            </button>
+            </Button>
           </div>
         </div>
 
-        {/* Primary Profile Card (LinkedIn Top Card Style) */}
-        <div className="bg-white border border-border rounded-xl shadow-card overflow-hidden print:border-0 print:shadow-none">
-          
-          {/* Subtle Corporate Blue Header Cover */}
-          <div className="h-32 sm:h-36 bg-[#DCE6F1] relative border-b border-border-subtle print:h-12 print:bg-white">
-            <div className="absolute top-3 right-4 print:hidden">
+        {/* Header Dossier Card */}
+        <Card
+          padding="lg"
+          className="print:border-0 print:shadow-none print:rounded-none print:p-0 print:pb-4 print:border-b print:border-black/20"
+        >
+          <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
+            {/* Left: Photo, Name, Headline, Links */}
+            <div className="flex flex-col sm:flex-row items-start gap-5 flex-1 min-w-0">
+              <img
+                src={avatar}
+                alt={profile.full_name}
+                className="w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 border-border object-cover bg-paper shrink-0 print:w-20 print:h-20"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).src = generateInitialsAvatar(profile.full_name);
+                }}
+              />
+
+              <div className="space-y-2 min-w-0 flex-1">
+                <div>
+                  <div className="flex flex-wrap items-baseline gap-2.5">
+                    <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-ink tracking-tight">
+                      {profile.full_name}
+                    </h1>
+                    <span className="text-xs font-mono text-ink-muted">@{profile.username}</span>
+                  </div>
+
+                  {profile.headline && (
+                    <p className="text-sm sm:text-base text-ink font-medium mt-1 leading-snug">
+                      {profile.headline}
+                    </p>
+                  )}
+                </div>
+
+                {/* Location & Contact Links */}
+                <div className="flex flex-wrap items-center gap-y-1.5 gap-x-4 text-xs sm:text-sm text-ink-muted pt-1">
+                  {profile.location && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 shrink-0" />
+                      {profile.location}
+                    </span>
+                  )}
+                  {profile.contact_email && (
+                    <a
+                      href={`mailto:${profile.contact_email}`}
+                      className="inline-flex items-center gap-1.5 text-brand hover:underline"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                      {profile.contact_email}
+                    </a>
+                  )}
+                  {profile.website_url && (
+                    <a
+                      href={profile.website_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-brand hover:underline"
+                    >
+                      <Globe className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                      Website
+                      <ExternalLink className="w-3 h-3 print:hidden" />
+                    </a>
+                  )}
+                  {profile.github_url && (
+                    <a
+                      href={profile.github_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-brand hover:underline"
+                    >
+                      <Github className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                      GitHub
+                      <ExternalLink className="w-3 h-3 print:hidden" />
+                    </a>
+                  )}
+                  {profile.linkedin_url && (
+                    <a
+                      href={profile.linkedin_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-brand hover:underline"
+                    >
+                      <Linkedin className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                      LinkedIn
+                      <ExternalLink className="w-3 h-3 print:hidden" />
+                    </a>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Right: ScoreRing + ScoreBadge Popover (Web) / Print Stamp */}
+            <div className="no-print flex sm:flex-col items-center sm:items-end justify-between gap-3 pt-4 sm:pt-0 border-t sm:border-t-0 border-border-subtle shrink-0">
+              <ScoreRing score={scoreBreakdown.total} size="md" label="Readiness Score" />
               <ScoreBadge
                 profile={profile}
                 endorsementCount={endorsements.length}
@@ -231,147 +340,74 @@ export const PublicProfile: React.FC = () => {
                 showDetails={true}
               />
             </div>
+
+            <div className="hidden print:block text-right shrink-0">
+              <p className="text-[10px] text-ink-muted uppercase tracking-wider font-semibold">
+                AI Interviewo Readiness Score
+              </p>
+              <p className="font-serif text-xl font-bold text-black">
+                {scoreBreakdown.total} / 100
+              </p>
+            </div>
           </div>
+        </Card>
 
-          {/* Profile Core Details */}
-          <div className="px-6 pb-6 pt-0">
-            {/* Avatar Overlap */}
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-14 sm:-mt-16 mb-4">
-              <img
-                src={avatar}
-                alt={profile.full_name}
-                className="w-28 h-28 sm:w-32 sm:h-32 rounded-full border-4 border-white object-cover bg-white shadow-sm"
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).src = generateInitialsAvatar(profile.full_name);
-                }}
-              />
-
-              {/* Print-only score stamp */}
-              <div className="hidden print:block text-right">
-                <p className="text-xs text-text-secondary uppercase tracking-wider font-semibold">Verified Merit Score</p>
-                <p className="text-lg font-bold text-text-primary">{profile.profile_strength_score} / 100</p>
-              </div>
+        {/* 60-Second Video Introduction (Prominent near the top) */}
+        {profile.intro_video_url && (
+          <Card
+            padding="lg"
+            className="print:border-0 print:shadow-none print:rounded-none print:p-0 print-page-break space-y-3"
+          >
+            <h2 className="font-serif text-xl font-semibold text-ink">
+              60-Second Video Introduction
+            </h2>
+            <VideoPlayer url={profile.intro_video_url} candidateName={profile.full_name} />
+            <div className="hidden print:block text-xs text-black/70">
+              Video introduction available online: {profile.intro_video_url}
             </div>
+          </Card>
+        )}
 
-            {/* Name & Headline */}
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-bold text-text-primary tracking-tight">
-                  {profile.full_name}
-                </h1>
-                <span className="text-xs text-text-muted font-mono">@{profile.username}</span>
-              </div>
-
-              {profile.headline && (
-                <p className="text-sm sm:text-base text-text-primary font-normal leading-snug">
-                  {profile.headline}
-                </p>
-              )}
-            </div>
-
-            {/* Location & Metadata */}
-            <div className="flex flex-wrap items-center gap-y-1.5 gap-x-4 text-xs text-text-secondary mt-3">
-              {profile.location && (
-                <span className="flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-text-muted" />
-                  {profile.location}
-                </span>
-              )}
-              {profile.contact_email && (
-                <a
-                  href={`mailto:${profile.contact_email}`}
-                  className="flex items-center gap-1 text-brand hover:underline"
-                >
-                  <Mail className="w-3.5 h-3.5 text-text-muted" />
-                  {profile.contact_email}
-                </a>
-              )}
-              {profile.website_url && (
-                <a
-                  href={profile.website_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1 text-brand hover:underline"
-                >
-                  <Globe className="w-3.5 h-3.5 text-text-muted" />
-                  Website
-                  <ExternalLink className="w-2.5 h-2.5 print:hidden" />
-                </a>
-              )}
-              {profile.github_url && (
-                <a
-                  href={profile.github_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1 text-brand hover:underline"
-                >
-                  <Github className="w-3.5 h-3.5 text-text-muted" />
-                  GitHub
-                  <ExternalLink className="w-2.5 h-2.5 print:hidden" />
-                </a>
-              )}
-              {profile.linkedin_url && (
-                <a
-                  href={profile.linkedin_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1 text-brand hover:underline"
-                >
-                  <Linkedin className="w-3.5 h-3.5 text-text-muted" />
-                  LinkedIn
-                  <ExternalLink className="w-2.5 h-2.5 print:hidden" />
-                </a>
-              )}
-            </div>
-
-          </div>
-        </div>
-
-        {/* Section: About */}
+        {/* About */}
         {profile.bio && (
-          <div className="bg-white border border-border rounded-xl p-6 shadow-card print:border-0 print:shadow-none print:p-0 print-page-break">
-            <h2 className="text-base font-semibold text-text-primary mb-2">About</h2>
-            <p className="text-xs sm:text-sm text-text-primary whitespace-pre-line leading-relaxed">
+          <Card
+            padding="lg"
+            className="print:border-0 print:shadow-none print:rounded-none print:p-0 print-page-break space-y-2.5"
+          >
+            <h2 className="font-serif text-xl font-semibold text-ink">About</h2>
+            <p className="text-sm sm:text-base text-ink whitespace-pre-line leading-[26px]">
               {profile.bio}
             </p>
-          </div>
+          </Card>
         )}
 
-        {/* Section: 60-Second Video Introduction */}
-        {profile.intro_video_url && (
-          <div className="bg-white border border-border rounded-xl p-6 shadow-card print:border-0 print:shadow-none print:p-0 print-page-break">
-            <h2 className="text-base font-semibold text-text-primary mb-3">60-Second Video Introduction</h2>
-            <VideoPlayer url={profile.intro_video_url} candidateName={profile.full_name} />
-            <div className="hidden print:block text-xs text-text-secondary mt-1">
-              Video available online: {profile.intro_video_url}
-            </div>
-          </div>
-        )}
-
-        {/* Section: Experience */}
+        {/* Experience */}
         {profile.experiences && profile.experiences.length > 0 && (
-          <div className="bg-white border border-border rounded-xl p-6 shadow-card print:border-0 print:shadow-none print:p-0 print-page-break space-y-4">
-            <h2 className="text-base font-semibold text-text-primary pb-2 border-b border-border-subtle">
+          <Card
+            padding="lg"
+            className="print:border-0 print:shadow-none print:rounded-none print:p-0 print-page-break space-y-5"
+          >
+            <h2 className="font-serif text-xl font-semibold text-ink pb-2.5 border-b border-border-subtle">
               Experience
             </h2>
             <div className="space-y-6">
               {profile.experiences.map((exp, idx) => (
-                <div key={exp.id || idx} className="flex items-start gap-3">
-                  <div className="w-10 h-10 rounded bg-[#F4F2EE] border border-border flex items-center justify-center shrink-0 text-text-secondary">
-                    <Building className="w-5 h-5 text-text-secondary" />
+                <div key={exp.id || idx} className="flex items-start gap-4">
+                  <div className="w-10 h-10 rounded-control bg-paper border border-border flex items-center justify-center shrink-0 text-ink-muted print:hidden">
+                    <Building className="w-5 h-5" />
                   </div>
                   <div className="flex-1 space-y-1">
-                    <h3 className="text-sm font-semibold text-text-primary leading-tight">
-                      {exp.role}
-                    </h3>
-                    <p className="text-xs text-text-primary font-medium">
-                      {exp.company}
-                    </p>
-                    <p className="text-[11px] text-text-secondary">
-                      {exp.start_date} — {exp.current ? 'Present' : exp.end_date}
-                    </p>
+                    <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
+                      <h3 className="text-base font-semibold text-ink leading-tight">
+                        {exp.role}
+                      </h3>
+                      <span className="text-xs text-ink-muted">
+                        {exp.start_date} — {exp.current ? 'Present' : exp.end_date}
+                      </span>
+                    </div>
+                    <p className="text-sm text-brand font-medium print:text-black">{exp.company}</p>
                     {exp.description && (
-                      <p className="text-xs text-text-primary mt-2 whitespace-pre-line leading-relaxed">
+                      <p className="text-sm text-ink-muted mt-2 whitespace-pre-line leading-relaxed print:text-black">
                         {exp.description}
                       </p>
                     )}
@@ -379,55 +415,63 @@ export const PublicProfile: React.FC = () => {
                 </div>
               ))}
             </div>
-          </div>
+          </Card>
         )}
 
-        {/* Section: Education */}
+        {/* Education */}
         {profile.education && profile.education.length > 0 && (
-          <div className="bg-white border border-border rounded-xl p-6 shadow-card print:border-0 print:shadow-none print:p-0 print-page-break space-y-4">
-            <h2 className="text-base font-semibold text-text-primary pb-2 border-b border-border-subtle">
+          <Card
+            padding="lg"
+            className="print:border-0 print:shadow-none print:rounded-none print:p-0 print-page-break space-y-5"
+          >
+            <h2 className="font-serif text-xl font-semibold text-ink pb-2.5 border-b border-border-subtle">
               Education
             </h2>
             <div className="space-y-4">
               {profile.education.map((edu, idx) => (
-                <div key={edu.id || idx} className="flex items-start gap-3">
-                  <div className="w-10 h-10 rounded bg-[#F4F2EE] border border-border flex items-center justify-center shrink-0 text-text-secondary">
-                    <GraduationCap className="w-5 h-5 text-text-secondary" />
+                <div key={edu.id || idx} className="flex items-start gap-4">
+                  <div className="w-10 h-10 rounded-control bg-paper border border-border flex items-center justify-center shrink-0 text-ink-muted print:hidden">
+                    <GraduationCap className="w-5 h-5" />
                   </div>
-                  <div className="flex-1">
-                    <h3 className="text-sm font-semibold text-text-primary leading-tight">
-                      {edu.institution}
-                    </h3>
-                    <p className="text-xs text-text-secondary">
-                      {edu.degree} {edu.field ? `• ${edu.field}` : ''}
-                    </p>
-                    <p className="text-[11px] text-text-muted">
+                  <div className="flex-1 flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
+                    <div>
+                      <h3 className="text-base font-semibold text-ink leading-tight">
+                        {edu.institution}
+                      </h3>
+                      <p className="text-sm text-ink-muted">
+                        {edu.degree} {edu.field ? `· ${edu.field}` : ''}
+                      </p>
+                    </div>
+                    <span className="text-xs text-ink-muted">
                       {edu.start_year} — {edu.end_year}
-                    </p>
+                    </span>
                   </div>
                 </div>
               ))}
             </div>
-          </div>
+          </Card>
         )}
 
-        {/* Section: Projects & Portfolio */}
+        {/* Projects */}
         {profile.projects && profile.projects.length > 0 && (
-          <div className="bg-white border border-border rounded-xl p-6 shadow-card print:border-0 print:shadow-none print:p-0 print-page-break space-y-4">
-            <h2 className="text-base font-semibold text-text-primary pb-2 border-b border-border-subtle">
-              Projects & Technical Portfolio
+          <Card
+            padding="lg"
+            className="print:border-0 print:shadow-none print:rounded-none print:p-0 print-page-break space-y-5"
+          >
+            <h2 className="font-serif text-xl font-semibold text-ink pb-2.5 border-b border-border-subtle">
+              Projects &amp; Portfolio
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {profile.projects.map((proj, idx) => (
                 <div
                   key={proj.id || idx}
-                  className="border border-border rounded-lg p-4 bg-white flex flex-col justify-between"
+                  className="border border-border rounded-control p-4 bg-paper/60 print:bg-white print:border-black/20 flex flex-col justify-between space-y-3"
                 >
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-xs font-semibold text-text-primary flex items-center gap-1.5">
-                        <FolderGit2 className="w-3.5 h-3.5 text-brand" />
-                        {proj.title}
+                      <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
+                        <FolderGit2 className="w-4 h-4 text-brand shrink-0 print:hidden" />
+                        <span>{proj.title}</span>
                       </h3>
                       <div className="flex items-center gap-2 print:hidden">
                         {proj.repo_url && (
@@ -435,10 +479,10 @@ export const PublicProfile: React.FC = () => {
                             href={proj.repo_url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-text-secondary hover:text-brand transition-colors"
-                            title="Repository link"
+                            className="p-1 text-ink-muted hover:text-brand transition-colors"
+                            aria-label={`${proj.title} source repository`}
                           >
-                            <Github className="w-3.5 h-3.5" />
+                            <Github className="w-4 h-4" />
                           </a>
                         )}
                         {proj.live_url && (
@@ -446,83 +490,85 @@ export const PublicProfile: React.FC = () => {
                             href={proj.live_url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-text-secondary hover:text-brand transition-colors"
-                            title="Live demonstration"
+                            className="p-1 text-ink-muted hover:text-brand transition-colors"
+                            aria-label={`${proj.title} live demonstration`}
                           >
-                            <ExternalLink className="w-3.5 h-3.5" />
+                            <ExternalLink className="w-4 h-4" />
                           </a>
                         )}
                       </div>
                     </div>
 
                     {proj.description && (
-                      <p className="text-xs text-text-secondary leading-relaxed line-clamp-3">
+                      <p className="text-xs sm:text-sm text-ink-muted leading-relaxed print:text-black">
                         {proj.description}
                       </p>
                     )}
                   </div>
 
                   {proj.tech_stack && proj.tech_stack.length > 0 && (
-                    <div className="flex flex-wrap gap-1 pt-3 mt-2 border-t border-border-subtle">
+                    <div className="flex flex-wrap gap-1.5 pt-2.5 border-t border-border-subtle">
                       {proj.tech_stack.map((tech, tIdx) => (
-                        <span
-                          key={tIdx}
-                          className="px-2 py-0.5 bg-[#F4F2EE] text-text-secondary text-[10px] rounded border border-border"
-                        >
+                        <Chip key={tIdx} variant="outline" className="text-[11px] py-0.5 px-2.5">
                           {tech}
-                        </span>
+                        </Chip>
                       ))}
                     </div>
                   )}
                 </div>
               ))}
             </div>
-          </div>
+          </Card>
         )}
 
-        {/* Section: Skills & Merit-Gated Endorsements */}
+        {/* Skills & Merit-Gated Endorsements */}
         {profile.skills && profile.skills.length > 0 && (
-          <div className="bg-white border border-border rounded-xl p-6 shadow-card print:border-0 print:shadow-none print:p-0 print-page-break space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-border-subtle">
+          <Card
+            padding="lg"
+            className="print:border-0 print:shadow-none print:rounded-none print:p-0 print-page-break space-y-5"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-border-subtle">
               <div>
-                <h2 className="text-base font-semibold text-text-primary">
+                <h2 className="font-serif text-xl font-semibold text-ink">
                   Skills &amp; Merit-Gated Endorsements
                 </h2>
-                <p className="text-[11px] text-text-secondary no-print">
-                  Only peers with a strictly higher Caliber Score than @{profile.username} ({profile.profile_strength_score || 0}) can endorse.
+                <p className="text-xs text-ink-muted no-print mt-0.5">
+                  Only peers with a strictly higher Readiness Score than @{profile.username} ({profile.profile_strength_score || 0}) can endorse.
                 </p>
               </div>
+
               {!isOwner && (
-                <span className="no-print text-[11px] font-medium flex items-center gap-1 text-text-secondary">
+                <div className="no-print text-xs font-medium flex items-center gap-1.5">
                   {eligibility.eligible ? (
-                    <span className="text-emerald-700 font-semibold flex items-center gap-1">
-                      <Award className="w-3.5 h-3.5" />
+                    <span className="text-status-good font-semibold inline-flex items-center gap-1.5">
+                      <Award className="w-4 h-4 shrink-0" />
                       {eligibility.reason}
                     </span>
                   ) : (
-                    <span className="text-text-muted flex items-center gap-1" title={eligibility.reason}>
-                      <Lock className="w-3 h-3" />
+                    <span className="text-ink-muted inline-flex items-center gap-1.5" title={eligibility.reason}>
+                      <Lock className="w-3.5 h-3.5 shrink-0" />
                       {eligibility.reason}
                     </span>
                   )}
-                </span>
+                </div>
               )}
             </div>
 
             {endorseFeedback && (
               <div
-                className={`no-print p-2.5 rounded-md text-xs flex items-center gap-2 ${
+                role="status"
+                className={`no-print p-3 rounded-control text-xs font-medium flex items-center gap-2 ${
                   endorseFeedback.type === 'success'
-                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                    : 'bg-red-50 text-red-800 border border-red-200'
+                    ? 'bg-status-goodBg text-status-good border border-status-good/25'
+                    : 'bg-status-errorBg text-status-error border border-status-error/25'
                 }`}
               >
-                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{endorseFeedback.text}</span>
               </div>
             )}
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2.5">
               {profile.skills.map((skill, idx) => {
                 const skillEndorsements = endorsements.filter(
                   (e) => e.skill.toLowerCase() === skill.toLowerCase()
@@ -535,12 +581,12 @@ export const PublicProfile: React.FC = () => {
                 return (
                   <div
                     key={idx}
-                    className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#F4F2EE] border border-border rounded-full text-xs"
+                    className="inline-flex items-center gap-2 pl-3.5 pr-2 py-1.5 min-h-[40px] bg-paper border border-border rounded-full text-xs print:bg-white print:border-black/25 print:px-3"
                   >
-                    <span className="font-medium text-text-primary">{skill}</span>
+                    <span className="font-medium text-ink">{skill}</span>
 
                     {skillEndorsements.length > 0 && (
-                      <span className="px-1.5 py-0.5 bg-white border border-border rounded-full text-[10px] font-semibold text-brand">
+                      <span className="px-2 py-0.5 bg-white border border-border rounded-full text-[11px] font-semibold text-brand print:text-black">
                         {skillEndorsements.length}
                       </span>
                     )}
@@ -560,12 +606,12 @@ export const PublicProfile: React.FC = () => {
                               ? `Endorse ${skill}`
                               : eligibility.reason
                         }
-                        className={`no-print px-2 py-0.5 rounded-full text-[11px] font-semibold transition-colors ${
+                        className={`no-print min-h-[32px] px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors ${
                           alreadyEndorsedByMe
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
+                            ? 'bg-status-goodBg text-status-good border border-status-good/25 cursor-default'
                             : eligibility.eligible
                               ? 'bg-brand text-white hover:bg-brand-hover'
-                              : 'bg-white text-text-muted border border-border opacity-60 cursor-not-allowed'
+                              : 'bg-white text-ink-muted border border-border opacity-60 cursor-not-allowed'
                         }`}
                       >
                         {alreadyEndorsedByMe ? 'Endorsed' : '+ Endorse'}
@@ -578,53 +624,55 @@ export const PublicProfile: React.FC = () => {
 
             {/* Inline Endorse Confirmation Box */}
             {endorsingSkill && eligibility.eligible && (
-              <div className="no-print p-4 bg-[#F9F9F8] border border-brand/40 rounded-lg space-y-3">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-text-primary">
+              <div className="no-print p-4 bg-paper border border-brand/35 rounded-control space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-ink">
                     Endorsing @{profile.username} for <span className="text-brand">{endorsingSkill}</span>
                   </p>
                   <button
                     type="button"
                     onClick={() => setEndorsingSkill(null)}
-                    className="text-xs text-text-muted hover:text-text-primary"
+                    className="min-h-[36px] px-2 text-xs font-medium text-ink-muted hover:text-ink"
                   >
                     Cancel
                   </button>
                 </div>
-                <input
+
+                <Input
+                  aria-label="Endorsement note"
                   type="text"
                   value={endorseNote}
                   onChange={(e) => setEndorseNote(e.target.value)}
                   placeholder="Optional: Add brief context on why you vouch for their real capability..."
-                  className="w-full px-3 py-1.5 text-xs border border-border rounded-md focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand text-text-primary bg-white"
                 />
+
                 <div className="flex justify-end">
-                  <button
-                    type="button"
+                  <Button
+                    variant="primary"
+                    size="sm"
                     onClick={() => handleConfirmEndorse(endorsingSkill)}
-                    className="px-4 py-1.5 text-xs font-semibold bg-brand hover:bg-brand-hover text-white rounded-full transition-colors"
                   >
                     Confirm Merit Endorsement
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
 
             {/* Received Endorsements Log */}
             {endorsements.length > 0 && (
-              <div className="pt-3 border-t border-border-subtle space-y-2.5">
-                <p className="text-xs font-semibold text-text-primary">
+              <div className="pt-4 border-t border-border-subtle space-y-3">
+                <p className="text-sm font-semibold text-ink">
                   Verified Peer Endorsements ({endorsements.length})
                 </p>
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {endorsements.map((item) => (
                     <div
                       key={item.id}
-                      className="p-3 bg-[#F9F9F8] border border-border-subtle rounded-lg text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                      className="p-3.5 bg-paper border border-border-subtle rounded-control text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 print:bg-white print:border-black/20"
                     >
-                      <div className="space-y-0.5">
+                      <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-semibold text-text-primary">
+                          <span className="font-semibold text-ink">
                             {item.endorser_name || 'Verified Member'}
                           </span>
                           {item.endorser_username && (
@@ -635,18 +683,18 @@ export const PublicProfile: React.FC = () => {
                               @{item.endorser_username}
                             </Link>
                           )}
-                          <span className="text-[11px] text-text-muted">
+                          <span className="text-[11px] text-ink-muted">
                             (Score {item.endorser_score_snapshot}) endorsed
                           </span>
-                          <span className="px-2 py-0.5 bg-white border border-border rounded-full text-[11px] font-medium text-text-primary">
+                          <Chip variant="neutral" className="text-[11px] py-0.5 px-2.5">
                             {item.skill}
-                          </span>
+                          </Chip>
                         </div>
                         {item.note && (
-                          <p className="text-text-secondary italic">&ldquo;{item.note}&rdquo;</p>
+                          <p className="text-ink-muted italic">&ldquo;{item.note}&rdquo;</p>
                         )}
                       </div>
-                      <span className="text-[10px] text-text-muted shrink-0">
+                      <span className="text-[11px] text-ink-muted shrink-0">
                         {new Date(item.created_at).toLocaleDateString()}
                       </span>
                     </div>
@@ -654,9 +702,8 @@ export const PublicProfile: React.FC = () => {
                 </div>
               </div>
             )}
-          </div>
+          </Card>
         )}
-
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Video, VideoOff, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Video, VideoOff, CheckCircle2, AlertCircle, Lock } from 'lucide-react';
+import { Card, Button } from '../ui';
 
 export const CameraPresenceMirror: React.FC = () => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -56,44 +57,48 @@ export const CameraPresenceMirror: React.FC = () => {
   };
 
   return (
-    <div className="bg-white border border-border rounded-xl p-4 shadow-card space-y-3">
-      <div className="flex items-center justify-between pb-2.5 border-b border-border-subtle">
+    <Card padding="md" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border-subtle">
         <div>
-          <h3 className="text-xs font-semibold text-text-primary">Presence &amp; Posture Mirror</h3>
-          <p className="text-[11px] text-text-secondary">Private local preview—never recorded or uploaded</p>
+          <h3 className="text-base font-semibold text-ink">Presence &amp; Posture Mirror</h3>
+          <p className="text-xs text-ink-muted flex items-center gap-1.5 mt-0.5">
+            <Lock className="w-3.5 h-3.5 text-status-good shrink-0" aria-hidden="true" />
+            <span>Stays on your device — never recorded or uploaded</span>
+          </p>
         </div>
-        <button
+
+        <Button
           type="button"
+          size="sm"
+          variant={enabled ? 'danger' : 'outline'}
           onClick={toggleCamera}
-          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
-            enabled
-              ? 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'
-              : 'bg-white text-brand border-brand hover:bg-brand-light'
-          }`}
         >
           {enabled ? (
             <>
-              <VideoOff className="w-3.5 h-3.5" />
+              <VideoOff className="w-4 h-4" aria-hidden="true" />
               Turn Off
             </>
           ) : (
             <>
-              <Video className="w-3.5 h-3.5" />
+              <Video className="w-4 h-4" aria-hidden="true" />
               Open Mirror
             </>
           )}
-        </button>
+        </Button>
       </div>
 
       {error && (
-        <div className="p-2.5 bg-red-50 border border-red-200 rounded-md text-[11px] text-red-700 flex items-start gap-1.5">
-          <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+        <div
+          role="alert"
+          className="p-3 bg-status-errorBg border border-status-error/25 rounded-control text-xs text-status-error flex items-start gap-2"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
 
       {enabled ? (
-        <div className="relative aspect-video bg-[#191919] rounded-lg overflow-hidden border border-border">
+        <div className="relative aspect-video bg-ink rounded-control overflow-hidden border border-border">
           <video
             ref={videoRef}
             autoPlay
@@ -102,36 +107,46 @@ export const CameraPresenceMirror: React.FC = () => {
             className="w-full h-full object-cover scale-x-[-1]"
           />
           {/* Subtle eye-level framing guide */}
-          <div className="absolute inset-x-0 top-1/3 border-t border-dashed border-white/30 pointer-events-none" />
-          <span className="absolute bottom-2 left-2 bg-black/60 text-white text-[10px] px-2 py-0.5 rounded">
+          <div className="absolute inset-x-0 top-1/3 border-t border-dashed border-white/40 pointer-events-none" />
+          <span className="absolute bottom-2.5 left-2.5 bg-ink/80 text-white text-xs font-medium px-2.5 py-1 rounded-full">
             Eye-level guide
           </span>
         </div>
       ) : (
-        <div className="aspect-video bg-[#F9F9F8] border border-dashed border-border rounded-lg flex flex-col items-center justify-center p-4 text-center">
-          <Video className="w-6 h-6 text-text-muted mb-1.5" />
-          <p className="text-xs font-medium text-text-primary">Check your posture &amp; eye contact</p>
-          <p className="text-[11px] text-text-secondary mt-0.5">
+        <div className="aspect-video bg-paper border border-dashed border-border-dark rounded-control flex flex-col items-center justify-center p-5 text-center">
+          <div className="w-10 h-10 rounded-full bg-white border border-border flex items-center justify-center mb-2.5">
+            <Video className="w-5 h-5 text-ink-muted" aria-hidden="true" />
+          </div>
+          <p className="text-sm font-medium text-ink">Check your posture &amp; eye contact</p>
+          <p className="text-xs text-ink-muted mt-1 max-w-xs leading-relaxed">
             Turn on the local mirror to observe how you sit, frame yourself, and hold composure while answering.
           </p>
         </div>
       )}
 
-      <div className="space-y-1.5 pt-1 text-[11px] text-text-secondary">
-        <p className="font-semibold text-text-primary">Self-Grooming Presence Checklist:</p>
-        <div className="flex items-start gap-1.5">
-          <CheckCircle2 className="w-3.5 h-3.5 text-brand shrink-0 mt-0.5" />
-          <span><strong>How to sit:</strong> Spine upright, shoulders relaxed—avoid leaning onto one elbow.</span>
+      <div className="space-y-2.5 pt-1 text-xs text-ink-muted">
+        <p className="text-label uppercase tracking-wider font-semibold text-ink">
+          Posture &amp; Presence Checklist
+        </p>
+        <div className="flex items-start gap-2">
+          <CheckCircle2 className="w-4 h-4 text-status-good shrink-0 mt-0.5" aria-hidden="true" />
+          <span className="leading-relaxed">
+            <strong className="text-ink">How to sit:</strong> Spine upright, shoulders relaxed — avoid leaning onto one elbow.
+          </span>
         </div>
-        <div className="flex items-start gap-1.5">
-          <CheckCircle2 className="w-3.5 h-3.5 text-brand shrink-0 mt-0.5" />
-          <span><strong>Eye contact:</strong> Address the camera lens during your main point, not the bottom corner.</span>
+        <div className="flex items-start gap-2">
+          <CheckCircle2 className="w-4 h-4 text-status-good shrink-0 mt-0.5" aria-hidden="true" />
+          <span className="leading-relaxed">
+            <strong className="text-ink">Eye contact:</strong> Address the camera lens during your main point, not the bottom corner.
+          </span>
         </div>
-        <div className="flex items-start gap-1.5">
-          <CheckCircle2 className="w-3.5 h-3.5 text-brand shrink-0 mt-0.5" />
-          <span><strong>Composure:</strong> Take one calm breath before replying; steady pacing projects authority.</span>
+        <div className="flex items-start gap-2">
+          <CheckCircle2 className="w-4 h-4 text-status-good shrink-0 mt-0.5" aria-hidden="true" />
+          <span className="leading-relaxed">
+            <strong className="text-ink">Composure:</strong> Take one calm breath before replying; steady pacing projects authority.
+          </span>
         </div>
       </div>
-    </div>
+    </Card>
   );
 };

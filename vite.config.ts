@@ -9,11 +9,11 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'pwa-192x192.svg', 'pwa-512x512.svg'],
       manifest: {
-        name: 'Caliber — Personal Career Mastery & Readiness',
-        short_name: 'Caliber',
+        name: 'AI Interviewo — Career Readiness & Interview Coaching',
+        short_name: 'AI Interviewo',
         description: 'Build your intelligence, professionalism, communication, confidence, and job readiness.',
-        theme_color: '#0A66C2',
-        background_color: '#F4F2EE',
+        theme_color: '#3A3FD1',
+        background_color: '#FAF7F2',
         display: 'standalone',
         orientation: 'portrait-primary',
         icons: [

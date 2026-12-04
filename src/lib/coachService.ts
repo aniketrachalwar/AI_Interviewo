@@ -458,7 +458,7 @@ function evaluateLocally(targetRole: string, transcript: TranscriptItem[]): Coac
       behavior
     },
     overall_score,
-    executive_summary: `You achieved ${overall_score}/45 on the 5-Pillar Caliber Readiness evaluation for ${targetRole}. Your natural reasoning is evident; focusing on structured first-sentence framing, calm vocal pacing, and steady camera presence will elevate you ahead of standard applicants.`,
+    executive_summary: `You achieved ${overall_score}/45 on the 5-Pillar AI Interviewo Readiness evaluation for ${targetRole}. Your natural reasoning is evident; focusing on structured first-sentence framing, calm vocal pacing, and steady camera presence will elevate you ahead of standard applicants.`,
     authentic_strengths,
     grooming_action_plan,
     question_notes

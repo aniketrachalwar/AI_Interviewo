@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   Mic,
   MicOff,
@@ -13,7 +12,9 @@ import {
   Clock,
   ShieldCheck,
   Loader2,
-  MessageSquare
+  MessageSquare,
+  ChevronDown,
+  Video
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -33,6 +34,7 @@ import {
 import { CameraPresenceMirror } from '../components/coach/CameraPresenceMirror';
 import { ReadinessReport } from '../components/coach/ReadinessReport';
 import { SAMPLE_PROFILE } from '../lib/mockData';
+import { Card, Button, Input, Select, Textarea, Chip, EmptyState } from '../components/ui';
 
 type Stage = 'setup' | 'interview' | 'evaluating' | 'report';
 
@@ -47,8 +49,38 @@ interface BrowserSpeechRecognition {
   stop: () => void;
 }
 
+const FOCUS_OPTIONS: Array<{ id: CoachFocusArea; title: string; desc: string }> = [
+  {
+    id: 'balanced',
+    title: 'Balanced 5-Pillar Coaching',
+    desc: 'Evaluates intelligence, poise, clarity, confidence & behavior evenly.'
+  },
+  {
+    id: 'confidence',
+    title: 'Confidence & Self-Advocacy',
+    desc: 'Practice standing your ground calmly under skepticism or pushback.'
+  },
+  {
+    id: 'communication',
+    title: 'Communication & Clarity',
+    desc: 'Eliminate rambling and explain complex ideas in plain language.'
+  },
+  {
+    id: 'decisions',
+    title: 'Decision-Making & Judgment',
+    desc: 'Articulate trade-offs, ownership, and structured reasoning.'
+  }
+];
+
+function getPillarChipVariant(pillar: string): 'indigo' | 'amber' | 'good' | 'neutral' {
+  const normalized = pillar.toLowerCase();
+  if (normalized.includes('communication')) return 'amber';
+  if (normalized.includes('behavior')) return 'good';
+  return 'indigo';
+}
+
 export const Coach: React.FC = () => {
-  const { profile, isAuthenticated, switchToDemoCandidate, syncProfileMetrics } = useAuth();
+  const { profile, syncProfileMetrics } = useAuth();
   const activeProfile = profile || SAMPLE_PROFILE;
 
   const [stage, setStage] = useState<Stage>('setup');
@@ -206,7 +238,7 @@ export const Coach: React.FC = () => {
     }
 
     if (creditsRemaining <= 0) {
-      setError('You have used all free coaching credits. Upgrade options are coming soon.');
+      setError('You have used all free coaching credits. Additional coaching sessions are currently unavailable.');
       return;
     }
 
@@ -376,299 +408,287 @@ export const Coach: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-canvas py-6 sm:py-8">
-      <div className="max-w-[1060px] mx-auto px-4 sm:px-6 space-y-5">
-        
-        {/* Top Studio Banner */}
-        <div className="bg-white border border-border rounded-xl p-5 sm:p-6 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold text-text-primary tracking-tight">
-                Authentic AI Career &amp; Presence Coach
+    <div className="min-h-screen bg-paper py-8 sm:py-12">
+      <div className="max-w-caliber mx-auto px-4 sm:px-6 space-y-6">
+        {/* Top Studio Banner (collapsed visually during live session focus mode except credits) */}
+        {stage !== 'interview' ? (
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-3 border-b border-border">
+            <div>
+              <p className="text-label uppercase tracking-widest font-semibold text-brand mb-2">
+                AI Career &amp; Presence Coach
+              </p>
+              <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-ink tracking-tight">
+                Authentic Career &amp; Presence Coach
               </h1>
-            </div>
-            <p className="text-xs text-text-secondary mt-0.5">
-              Sharpen your intelligence, poise, communication, confidence, and behavior—in your own voice.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="px-3.5 py-1.5 rounded-full border border-border bg-[#F9F9F8] text-xs font-medium text-text-primary flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-brand" />
-              <span>
-                Coaching Credits: <strong className="text-brand">{creditsRemaining}</strong>
-              </span>
+              <p className="text-sm sm:text-base text-ink-muted mt-1.5 max-w-2xl">
+                Sharpen your intelligence, poise, communication, confidence, and behavior — in your own voice.
+              </p>
             </div>
 
-            {!isAuthenticated && (
-              <button
-                type="button"
-                onClick={switchToDemoCandidate}
-                className="px-3.5 py-1.5 text-xs font-semibold text-brand bg-white hover:bg-brand-light border border-brand rounded-full transition-colors"
-              >
-                Use Sample Account
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <Chip variant={creditsRemaining > 0 ? 'indigo' : 'error'} size="md">
+                <ShieldCheck className="w-4 h-4 mr-1.5" aria-hidden="true" />
+                Coaching Credits: <strong className="ml-1 font-semibold">{creditsRemaining}</strong>
+              </Chip>
+            </div>
           </div>
-        </div>
-
-        {/* Auth Notice if Guest */}
-        {!isAuthenticated && stage === 'setup' && (
-          <div className="bg-white border border-border rounded-lg p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
-            <p className="text-text-secondary">
-              You are previewing the Coaching Studio.{' '}
-              <Link to="/register" className="text-brand font-semibold hover:underline">
-                Create a free account
-              </Link>{' '}
-              or{' '}
-              <Link to="/login" className="text-brand font-semibold hover:underline">
-                sign in
-              </Link>{' '}
-              to save your 5-pillar score permanently to your Readiness Dossier.
-            </p>
+        ) : (
+          /* Distraction-Free Header During Live Session */
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border">
+            <div className="flex items-center gap-3">
+              <span className="font-serif text-xl font-semibold text-ink">Coaching Studio</span>
+              <span className="text-xs text-ink-muted hidden sm:inline">• {targetRole}</span>
+            </div>
+            <Chip variant={creditsRemaining > 0 ? 'indigo' : 'error'} size="sm">
+              <ShieldCheck className="w-3.5 h-3.5 mr-1" aria-hidden="true" />
+              Credits: <strong className="ml-1">{creditsRemaining}</strong>
+            </Chip>
           </div>
         )}
 
         {error && (
-          <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
+          <div
+            role="alert"
+            className="p-3.5 bg-status-errorBg border border-status-error/25 text-status-error text-sm rounded-control flex items-center gap-2.5"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
 
         {/* STAGE 1: SETUP */}
         {stage === 'setup' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-8 bg-white border border-border rounded-xl p-6 shadow-card space-y-5">
-              <h2 className="text-base font-semibold text-text-primary pb-3 border-b border-border-subtle">
-                Configure Your Coaching Session
-              </h2>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <Card padding="lg" className="lg:col-span-8 space-y-6">
+              <div className="pb-4 border-b border-border-subtle">
+                <h2 className="text-xl font-semibold text-ink">Configure Your Coaching Session</h2>
+                <p className="text-sm text-ink-muted mt-1">
+                  Tailor the five questions to your target role and current career stage.
+                </p>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-text-primary mb-1">
-                    Target Role *
-                  </label>
-                  <input
-                    type="text"
-                    value={targetRole}
-                    onChange={(e) => setTargetRole(e.target.value)}
-                    placeholder="e.g. Backend Engineer, Product Analyst, Management Trainee"
-                    className="w-full px-3 py-2 text-xs border border-border rounded-md focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand text-text-primary"
-                  />
-                </div>
+                <Input
+                  label="Target Role *"
+                  type="text"
+                  value={targetRole}
+                  onChange={(e) => setTargetRole(e.target.value)}
+                  placeholder="e.g. Backend Engineer, Product Analyst, Management Trainee"
+                />
 
-                <div>
-                  <label className="block text-xs font-semibold text-text-primary mb-1">
-                    Career Stage
-                  </label>
-                  <select
-                    value={experienceLevel}
-                    onChange={(e) => setExperienceLevel(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-border rounded-md focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand text-text-primary bg-white"
-                  >
-                    <option value="Campus / Fresher">Campus Graduate / Fresher</option>
-                    <option value="Early Career (1–3 yrs)">Early Career (1–3 years)</option>
-                    <option value="Mid-Senior (3–7 yrs)">Mid-Senior (3–7 years)</option>
-                    <option value="Lead / Management">Lead / People Manager</option>
-                  </select>
+                <Select
+                  label="Career Stage"
+                  value={experienceLevel}
+                  onChange={(e) => setExperienceLevel(e.target.value)}
+                >
+                  <option value="Campus / Fresher">Campus Graduate / Fresher</option>
+                  <option value="Early Career (1–3 yrs)">Early Career (1–3 years)</option>
+                  <option value="Mid-Senior (3–7 yrs)">Mid-Senior (3–7 years)</option>
+                  <option value="Lead / Management">Lead / People Manager</option>
+                </Select>
+              </div>
+
+              {/* Focus Area Selectable Cards */}
+              <div className="space-y-2.5">
+                <p className="block text-sm font-medium text-ink">Self-Grooming Focus</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {FOCUS_OPTIONS.map((opt) => {
+                    const selected = focusArea === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setFocusArea(opt.id)}
+                        className={`min-h-[76px] text-left p-4 rounded-control border transition-colors flex items-start justify-between gap-3 ${
+                          selected
+                            ? 'border-brand bg-brand-light/70'
+                            : 'border-border bg-white hover:bg-paper'
+                        }`}
+                      >
+                        <div>
+                          <p className="text-sm font-semibold text-ink">{opt.title}</p>
+                          <p className="text-xs text-ink-muted mt-1 leading-relaxed">{opt.desc}</p>
+                        </div>
+                        {selected && (
+                          <CheckCircle2 className="w-4 h-4 text-brand shrink-0 mt-0.5" aria-hidden="true" />
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Focus Area Selector */}
-              <div>
-                <label className="block text-xs font-semibold text-text-primary mb-2">
-                  Self-Grooming Focus
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {[
-                    {
-                      id: 'balanced' as CoachFocusArea,
-                      title: 'Balanced 5-Pillar Coaching',
-                      desc: 'Evaluates intelligence, poise, clarity, confidence & behavior evenly.'
-                    },
-                    {
-                      id: 'confidence' as CoachFocusArea,
-                      title: 'Confidence & Self-Advocacy',
-                      desc: 'Practice standing your ground calmly under skepticism or pushback.'
-                    },
-                    {
-                      id: 'communication' as CoachFocusArea,
-                      title: 'Communication & Clarity',
-                      desc: 'Eliminate rambling and explain complex ideas in plain language.'
-                    },
-                    {
-                      id: 'decisions' as CoachFocusArea,
-                      title: 'Decision-Making & Judgment',
-                      desc: 'Articulate trade-offs, ownership, and structured reasoning.'
-                    }
-                  ].map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setFocusArea(opt.id)}
-                      className={`text-left p-3 rounded-lg border transition-colors ${
-                        focusArea === opt.id
-                          ? 'border-brand bg-brand-light/60'
-                          : 'border-border bg-white hover:bg-[#F9F9F8]'
-                      }`}
-                    >
-                      <p className="text-xs font-semibold text-text-primary">{opt.title}</p>
-                      <p className="text-[11px] text-text-secondary mt-0.5">{opt.desc}</p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Client-side PDF Resume Upload */}
-              <div className="p-4 bg-[#F9F9F8] border border-border rounded-lg space-y-2">
-                <div className="flex items-center justify-between gap-2">
+              {/* Optional Client-Side PDF Resume Upload */}
+              <div className="p-4 sm:p-5 bg-paper border border-border rounded-control space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs font-semibold text-text-primary flex items-center gap-1.5">
-                      <FileText className="w-3.5 h-3.5 text-brand" />
+                    <p className="text-sm font-semibold text-ink flex items-center gap-2">
+                      <FileText className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
                       Optional: Personalize with Your Resume PDF
                     </p>
-                    <p className="text-[11px] text-text-secondary">
+                    <p className="text-xs text-ink-muted mt-0.5">
                       Read privately inside your browser to tailor questions to your actual projects.
                     </p>
                   </div>
 
-                  <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white border border-border hover:border-brand text-text-primary rounded-full transition-colors">
-                    <Upload className="w-3.5 h-3.5 text-brand" />
+                  <label className="cursor-pointer inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 text-sm font-semibold bg-white border border-border hover:border-brand text-ink rounded-control transition-colors shrink-0">
+                    <Upload className="w-4 h-4 text-brand" aria-hidden="true" />
                     <span>{parsingPdf ? 'Reading PDF...' : 'Upload PDF'}</span>
                     <input
                       type="file"
                       accept="application/pdf,.pdf"
                       onChange={handleResumeUpload}
-                      className="hidden"
+                      className="sr-only"
                     />
                   </label>
                 </div>
 
                 {resumeFileName && (
-                  <div className="flex items-center gap-1.5 text-xs text-emerald-700 font-medium pt-1">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  <div className="flex items-center gap-2 text-xs text-status-good font-medium pt-1">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Loaded: {resumeFileName}</span>
                   </div>
                 )}
               </div>
 
-              {/* Conversational Follow-up Probing Toggle */}
-              <div className="flex items-center justify-between gap-4 p-3.5 bg-white border border-border rounded-lg">
+              {/* Conversational Dynamic Follow-up Probing Toggle */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-white border border-border rounded-control">
                 <div>
-                  <p className="text-xs font-semibold text-text-primary flex items-center gap-1.5">
-                    <MessageSquare className="w-3.5 h-3.5 text-brand" />
+                  <p className="text-sm font-semibold text-ink flex items-center gap-2">
+                    <MessageSquare className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
                     Dynamic Follow-Up Probing
                   </p>
-                  <p className="text-[11px] text-text-secondary">
-                    The AI Coach listens to your answer and asks 1 sharp follow-up challenge—testing real thinking under pressure.
+                  <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
+                    The AI Coach listens to your answer and asks 1 sharp follow-up question — testing real thinking under pressure.
                   </p>
                 </div>
-                <label className="inline-flex items-center gap-2 cursor-pointer shrink-0">
+
+                <label className="inline-flex items-center gap-2.5 min-h-[44px] px-3 py-1.5 rounded-control border border-border bg-paper cursor-pointer shrink-0">
                   <input
                     type="checkbox"
                     checked={enableFollowUp}
                     onChange={(e) => setEnableFollowUp(e.target.checked)}
-                    className="rounded text-brand focus:ring-brand border-border w-4 h-4"
+                    className="rounded text-brand focus:ring-brand border-border-dark w-4 h-4"
                   />
-                  <span className="text-xs font-semibold text-text-primary">
+                  <span className="text-sm font-semibold text-ink">
                     {enableFollowUp ? 'Enabled' : 'Off'}
                   </span>
                 </label>
               </div>
 
-              {/* Start Action */}
-              <div className="pt-2 flex items-center justify-between gap-4">
-                <p className="text-[11px] text-text-muted">
+              {/* Zero-credit warning & Start CTA */}
+              {creditsRemaining <= 0 && (
+                <div
+                  role="status"
+                  className="p-3.5 rounded-control bg-status-errorBg border border-status-error/25 text-status-error text-sm flex items-start gap-2.5"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    You have 0 coaching credits remaining, so starting a new session is locked for now.
+                  </span>
+                </div>
+              )}
+
+              <div className="pt-2 border-t border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <p className="text-xs text-ink-muted">
                   Uses 1 coaching credit upon completion ({creditsRemaining} remaining).
                 </p>
 
-                <button
+                <Button
                   type="button"
+                  variant="primary"
+                  size="lg"
                   onClick={handleStartSession}
                   disabled={loadingQuestions || creditsRemaining <= 0}
-                  className="inline-flex items-center gap-2 px-6 py-2.5 text-xs sm:text-sm font-semibold bg-brand hover:bg-brand-hover text-white rounded-full transition-colors shadow-sm disabled:opacity-50"
                 >
                   {loadingQuestions ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                       Preparing Session...
                     </>
                   ) : (
                     <>
                       <span>Begin 5-Question Session</span>
-                      <ArrowRight className="w-4 h-4" />
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
                     </>
                   )}
-                </button>
+                </Button>
               </div>
-            </div>
+            </Card>
 
-            {/* Right Sidebar: Session History & Why This Works */}
-            <div className="lg:col-span-4 space-y-5">
-              <div className="bg-white border border-border rounded-xl p-5 shadow-card space-y-3">
-                <h3 className="text-xs font-semibold text-text-primary uppercase tracking-wider pb-2 border-b border-border-subtle">
+            {/* Right Sidebar: Why This Works & Recent Sessions */}
+            <aside className="lg:col-span-4 space-y-5">
+              <Card padding="md" tone="paper" className="space-y-3.5 border-border">
+                <h3 className="text-label uppercase tracking-wider font-semibold text-ink-muted pb-2 border-b border-border-subtle">
                   What Makes This Different
                 </h3>
-                <ul className="space-y-2.5 text-xs text-text-secondary leading-relaxed">
+                <ul className="space-y-3 text-sm text-ink-muted leading-relaxed">
                   <li>
-                    <strong className="text-text-primary">No puppet answers:</strong> We never tell you to memorize generic lines. You practice expressing your genuine judgment clearly.
+                    <strong className="text-ink">No puppet answers:</strong> We never tell you to memorize generic scripts. You practice expressing your genuine judgment clearly.
                   </li>
                   <li>
-                    <strong className="text-text-primary">Voice + Posture:</strong> Speak aloud naturally using your microphone and check your posture in the local camera mirror.
+                    <strong className="text-ink">Voice + Posture:</strong> Speak aloud naturally using your microphone and check your posture in the local camera mirror.
                   </li>
                   <li>
-                    <strong className="text-text-primary">Updates Your Dossier:</strong> Your highest 5-pillar score (up to 45 pts) updates your Readiness Dossier automatically.
+                    <strong className="text-ink">Updates Your Dossier:</strong> Your 5-pillar score (up to 45 pts) updates your Readiness Dossier automatically.
                   </li>
                 </ul>
-              </div>
+              </Card>
 
-              <div className="bg-white border border-border rounded-xl p-5 shadow-card space-y-3">
-                <h3 className="text-xs font-semibold text-text-primary uppercase tracking-wider pb-2 border-b border-border-subtle flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-brand" />
+              <Card padding="md" className="space-y-3.5">
+                <h3 className="text-label uppercase tracking-wider font-semibold text-ink-muted pb-2 border-b border-border-subtle flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-brand" aria-hidden="true" />
                   Recent Sessions
                 </h3>
                 {pastSessions.length === 0 ? (
-                  <p className="text-xs text-text-muted">
-                    No coaching sessions completed yet. Start your first session to benchmark your 5 pillars.
-                  </p>
+                  <EmptyState
+                    title="No sessions yet"
+                    description="Start your first 5-question session to benchmark your 5 pillars."
+                  />
                 ) : (
                   <div className="space-y-2.5">
                     {pastSessions.slice(0, 4).map((sess) => (
-                      <div key={sess.id} className="p-3 bg-[#F9F9F8] border border-border rounded-lg text-xs">
-                        <div className="flex items-center justify-between font-semibold text-text-primary">
-                          <span className="truncate pr-2">{sess.target_role}</span>
-                          <span className="text-brand shrink-0">{sess.overall_score}/45</span>
+                      <div
+                        key={sess.id}
+                        className="p-3.5 bg-paper border border-border-subtle rounded-control"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-ink truncate">
+                            {sess.target_role}
+                          </span>
+                          <span className="font-serif text-base font-semibold text-brand shrink-0">
+                            {sess.overall_score}/45
+                          </span>
                         </div>
-                        <p className="text-[11px] text-text-muted mt-0.5">
+                        <p className="text-xs text-ink-muted mt-1 capitalize">
                           {new Date(sess.created_at).toLocaleDateString()} • {sess.focus_area}
                         </p>
                       </div>
                     ))}
                   </div>
                 )}
-              </div>
-            </div>
+              </Card>
+            </aside>
           </div>
         )}
 
-        {/* STAGE 2: ACTIVE INTERVIEW / COACHING ROOM */}
+        {/* STAGE 2: ACTIVE INTERVIEW / COACHING ROOM (Distraction-Free Focus Layout) */}
         {stage === 'interview' && questions[currentIndex] && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <div className="lg:col-span-7 bg-white border border-border rounded-xl p-6 shadow-card space-y-5">
-              
-              {/* Progress & Pillar Tag */}
-              <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
-                <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full bg-brand-light text-brand text-[11px] font-semibold">
-                    Pillar: {questions[currentIndex].pillar}
-                  </span>
-                  <span className="text-xs text-text-secondary font-medium">
-                    Question {currentIndex + 1} of {questions.length}
-                  </span>
-                </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <Card padding="lg" className="lg:col-span-7 space-y-6">
+              {/* Progress Steps & Pillar Badge */}
+              <div className="space-y-3 pb-4 border-b border-border-subtle">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Chip variant={getPillarChipVariant(questions[currentIndex].pillar)} size="sm">
+                      Pillar: {questions[currentIndex].pillar}
+                    </Chip>
+                    <span className="text-sm font-medium text-ink-muted">
+                      Question {currentIndex + 1} of {questions.length}
+                    </span>
+                  </div>
 
-                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -680,84 +700,134 @@ export const Coach: React.FC = () => {
                         speakQuestion(questions[currentIndex].question);
                       }
                     }}
-                    className="p-1.5 rounded-full border border-border text-text-secondary hover:text-brand hover:border-brand transition-colors"
+                    className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 px-3 rounded-control border border-border text-ink-muted hover:text-brand hover:border-brand transition-colors text-xs font-medium"
                     title={voiceOutputEnabled ? 'Mute question voice' : 'Read question aloud'}
+                    aria-label={voiceOutputEnabled ? 'Mute question voice' : 'Read question aloud'}
                   >
-                    {voiceOutputEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              {/* Progress Line */}
-              <div className="w-full h-1.5 bg-[#EAE8E4] rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-brand transition-all duration-300"
-                  style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }}
-                />
-              </div>
-
-              {/* Question Prompt or Dynamic Follow-Up Probe */}
-              {activeFollowUp ? (
-                <div className="space-y-3">
-                  <div className="p-3 bg-[#F9F9F8] border border-border-subtle rounded-md text-xs text-text-secondary space-y-1">
-                    <p className="font-semibold text-text-muted uppercase text-[10px]">Your Initial Answer</p>
-                    <p className="text-text-secondary line-clamp-2 italic">&ldquo;{primaryAnswerDraft}&rdquo;</p>
-                  </div>
-
-                  <div className="p-4 bg-brand-light/50 border border-brand/30 rounded-lg space-y-2">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand uppercase tracking-wider">
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      Live Follow-Up Probe
-                    </span>
-                    <p className="text-xs text-text-secondary">{activeFollowUp.briefObservation}</p>
-                    <h2 className="text-base sm:text-lg font-semibold text-text-primary leading-snug">
-                      {activeFollowUp.followUpQuestion}
-                    </h2>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <h2 className="text-base sm:text-lg font-semibold text-text-primary leading-snug">
-                    {questions[currentIndex].question}
-                  </h2>
-                  <div className="p-3 bg-[#F9F9F8] border border-border-subtle rounded-md text-xs text-text-secondary">
-                    <strong className="text-text-primary">Presence Cue:</strong> {questions[currentIndex].coachTip}
-                  </div>
-                </div>
-              )}
-
-              {/* Answer Box + Voice Input */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-text-primary">
-                    {activeFollowUp
-                      ? 'Your Follow-Up Response (Defend or clarify in your own voice)'
-                      : 'Your Response (Speak naturally or type)'}
-                  </label>
-                  <button
-                    type="button"
-                    onClick={toggleListening}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-                      isListening
-                        ? 'bg-red-50 text-red-700 border-red-300 animate-pulse'
-                        : 'bg-white text-brand border-brand hover:bg-brand-light'
-                    }`}
-                  >
-                    {isListening ? (
+                    {voiceOutputEnabled ? (
                       <>
-                        <MicOff className="w-3.5 h-3.5" />
-                        Stop Microphone
+                        <Volume2 className="w-4 h-4" aria-hidden="true" />
+                        <span className="hidden sm:inline">Voice On</span>
                       </>
                     ) : (
                       <>
-                        <Mic className="w-3.5 h-3.5" />
-                        Answer by Voice
+                        <VolumeX className="w-4 h-4" aria-hidden="true" />
+                        <span className="hidden sm:inline">Muted</span>
                       </>
                     )}
                   </button>
                 </div>
 
-                <textarea
+                {/* Progress Step Pills */}
+                <div className="grid grid-cols-5 gap-2" aria-label="Session progress">
+                  {questions.map((q, idx) => {
+                    const isCompleted = idx < currentIndex;
+                    const isCurrent = idx === currentIndex;
+                    return (
+                      <div
+                        key={q.id || idx}
+                        className={`h-2 rounded-full transition-colors duration-200 ${
+                          isCompleted
+                            ? 'bg-status-good'
+                            : isCurrent
+                            ? 'bg-brand'
+                            : 'bg-border-subtle'
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Question Prompt or Dynamic Follow-Up Card */}
+              {activeFollowUp ? (
+                <div className="space-y-4 transition-all duration-200 motion-reduce:transition-none">
+                  <div className="p-3.5 bg-paper border border-border-subtle rounded-control space-y-1">
+                    <p className="text-label uppercase tracking-wider font-semibold text-ink-muted">
+                      Your Initial Answer
+                    </p>
+                    <p className="text-sm text-ink-muted line-clamp-2 italic">
+                      &ldquo;{primaryAnswerDraft}&rdquo;
+                    </p>
+                  </div>
+
+                  <div className="p-5 bg-brand-light/70 border border-brand/30 rounded-card space-y-2.5">
+                    <Chip variant="indigo" size="sm">
+                      <MessageSquare className="w-3.5 h-3.5 mr-1" aria-hidden="true" />
+                      Dynamic Follow-Up Probe
+                    </Chip>
+                    <p className="text-sm text-ink-muted leading-relaxed">
+                      {activeFollowUp.briefObservation}
+                    </p>
+                    <h2 className="font-serif text-xl sm:text-2xl font-semibold text-ink leading-snug">
+                      {activeFollowUp.followUpQuestion}
+                    </h2>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <h2 className="font-serif text-xl sm:text-2xl font-semibold text-ink leading-snug">
+                    {questions[currentIndex].question}
+                  </h2>
+                  <div className="p-4 bg-paper border border-border-subtle rounded-control text-sm text-ink-muted">
+                    <strong className="text-ink">Presence Cue:</strong> {questions[currentIndex].coachTip}
+                  </div>
+                </div>
+              )}
+
+              {/* Answer Input + Voice Dictation */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label htmlFor="coach-answer-box" className="text-sm font-medium text-ink">
+                    {activeFollowUp
+                      ? 'Your Follow-Up Response (clarify in your own voice)'
+                      : 'Your Response (speak naturally or type)'}
+                  </label>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={isListening ? 'danger' : 'outline'}
+                    onClick={toggleListening}
+                    className={isListening ? 'animate-pulse motion-reduce:animate-none' : ''}
+                  >
+                    {isListening ? (
+                      <>
+                        <MicOff className="w-4 h-4" aria-hidden="true" />
+                        Stop Microphone
+                      </>
+                    ) : (
+                      <>
+                        <Mic className="w-4 h-4" aria-hidden="true" />
+                        Answer by Voice
+                      </>
+                    )}
+                  </Button>
+                </div>
+
+                {isListening && (
+                  <div
+                    aria-live="polite"
+                    className="px-4 py-2.5 rounded-control bg-brand-light/70 border border-brand/25 flex items-center justify-between gap-3 animate-fade-up"
+                  >
+                    <span className="text-xs font-semibold text-brand flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-status-error animate-pulse motion-reduce:animate-none" />
+                      Listening in your own voice...
+                    </span>
+                    <div aria-hidden="true" className="h-5 flex items-end gap-1">
+                      {[45, 85, 65, 95, 55, 80, 50, 70].map((h, i) => (
+                        <span
+                          key={i}
+                          style={{ height: `${h}%`, animationDelay: `${i * 110}ms` }}
+                          className="w-1 rounded-full bg-gradient-to-t from-brand to-pillar-professionalism animate-wave-bar"
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <Textarea
+                  id="coach-answer-box"
                   rows={5}
                   value={currentAnswer}
                   onChange={(e) => setCurrentAnswer(e.target.value)}
@@ -767,34 +837,31 @@ export const Coach: React.FC = () => {
                       ? 'Respond calmly to the follow-up probe in your own words...'
                       : 'Speak using the microphone above or type your authentic response here. Focus on clarity, real context, and your own reasoning...'
                   }
-                  className="w-full p-3 text-xs sm:text-sm border border-border rounded-lg focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand text-text-primary leading-relaxed disabled:bg-[#F9F9F8]"
                 />
 
-                <div className="flex items-center justify-between pt-1 gap-2">
-                  <span className="text-[11px] text-text-muted">
-                    {currentAnswer.trim() ? `${currentAnswer.trim().split(/\s+/).length} words` : 'Aim for 3–5 clear sentences'}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <span className="text-xs text-ink-muted">
+                    {currentAnswer.trim()
+                      ? `${currentAnswer.trim().split(/\s+/).length} words`
+                      : 'Aim for 3–5 clear sentences'}
                   </span>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     {activeFollowUp && (
-                      <button
-                        type="button"
-                        onClick={handleSkipFollowUp}
-                        className="px-3.5 py-2 text-xs font-semibold text-text-secondary hover:text-text-primary border border-border rounded-full bg-white hover:bg-[#F3F6F8] transition-colors"
-                      >
+                      <Button type="button" variant="outline" onClick={handleSkipFollowUp}>
                         Skip Probe
-                      </button>
+                      </Button>
                     )}
 
-                    <button
+                    <Button
                       type="button"
+                      variant="primary"
                       onClick={handleNextOrFinish}
                       disabled={loadingFollowUp}
-                      className="inline-flex items-center gap-1.5 px-5 py-2 text-xs sm:text-sm font-semibold bg-brand hover:bg-brand-hover text-white rounded-full transition-colors shadow-sm disabled:opacity-50"
                     >
                       {loadingFollowUp ? (
                         <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                           Reviewing Answer...
                         </>
                       ) : (
@@ -803,37 +870,60 @@ export const Coach: React.FC = () => {
                             {enableFollowUp && !activeFollowUp
                               ? 'Submit & Face Follow-Up'
                               : currentIndex < questions.length - 1
-                                ? 'Next Question'
-                                : 'Complete & Evaluate'}
+                              ? 'Next Question'
+                              : 'Complete & Evaluate'}
                           </span>
-                          <ArrowRight className="w-4 h-4" />
+                          <ArrowRight className="w-4 h-4" aria-hidden="true" />
                         </>
                       )}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>
+            </Card>
 
-            </div>
-
-            {/* Right Column: Optional Local Presence Mirror */}
+            {/* Right Column: CameraPresenceMirror (Desktop visible, Mobile collapsible panel) */}
             <div className="lg:col-span-5">
-              <CameraPresenceMirror />
+              <div className="hidden lg:block">
+                <CameraPresenceMirror />
+              </div>
+
+              <details className="lg:hidden group bg-white border border-border rounded-card shadow-soft overflow-hidden">
+                <summary className="list-none cursor-pointer min-h-[52px] px-5 py-3.5 flex items-center justify-between gap-3 text-sm font-semibold text-ink select-none">
+                  <span className="flex items-center gap-2">
+                    <Video className="w-4 h-4 text-brand" aria-hidden="true" />
+                    Presence &amp; Posture Mirror (Optional)
+                  </span>
+                  <ChevronDown
+                    className="w-4 h-4 text-ink-muted transition-transform duration-200 group-open:rotate-180"
+                    aria-hidden="true"
+                  />
+                </summary>
+                <div className="border-t border-border-subtle">
+                  <CameraPresenceMirror />
+                </div>
+              </details>
             </div>
           </div>
         )}
 
         {/* STAGE 3: EVALUATING */}
         {stage === 'evaluating' && (
-          <div className="bg-white border border-border rounded-xl p-12 shadow-card text-center space-y-3">
-            <Loader2 className="w-8 h-8 text-brand animate-spin mx-auto" />
-            <h2 className="text-base font-semibold text-text-primary">
+          <Card padding="lg" className="relative overflow-hidden py-16 px-6 text-center space-y-4">
+            <div
+              aria-hidden="true"
+              className="animate-orb-slow pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-72 h-72 rounded-full bg-[radial-gradient(circle,rgba(58,63,209,0.20),rgba(15,118,110,0.14)_55%,transparent_75%)] blur-2xl"
+            />
+            <div className="relative w-14 h-14 rounded-full bg-white border border-border shadow-soft text-brand flex items-center justify-center mx-auto">
+              <Loader2 className="w-6 h-6 animate-spin" aria-hidden="true" />
+            </div>
+            <h2 className="relative font-serif text-2xl font-semibold text-ink">
               Evaluating Your 5 Pillars of Readiness...
             </h2>
-            <p className="text-xs text-text-secondary max-w-md mx-auto">
-              Reviewing your reasoning clarity, workplace composure, communication flow, confidence under pressure, and ownership.
+            <p className="relative text-sm text-ink-muted max-w-md mx-auto leading-relaxed">
+              Reviewing your reasoning clarity, workplace composure, communication flow, confidence under pressure, and ownership. Take a quiet breath while your coaching report prepares.
             </p>
-          </div>
+          </Card>
         )}
 
         {/* STAGE 4: REPORT */}
@@ -846,7 +936,6 @@ export const Coach: React.FC = () => {
             onReset={handleReset}
           />
         )}
-
       </div>
     </div>
   );

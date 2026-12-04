@@ -14,15 +14,15 @@ export const ScoreBadge: React.FC<ScoreBadgeProps> = ({
   profile,
   endorsementCount,
   size = 'md',
-  showDetails = false
+  showDetails = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const breakdown = calculateProfileScore(profile, undefined, endorsementCount);
 
   const badgeSizeClass = {
-    sm: 'text-xs px-2.5 py-1',
-    md: 'text-xs px-3 py-1.5 font-medium',
-    lg: 'text-sm px-4 py-2 font-semibold'
+    sm: 'text-xs px-3 py-1.5 min-h-[36px]',
+    md: 'text-xs px-3.5 py-2 min-h-[44px] font-medium',
+    lg: 'text-sm px-4 py-2.5 min-h-[44px] font-semibold',
   }[size];
 
   return (
@@ -30,118 +30,131 @@ export const ScoreBadge: React.FC<ScoreBadgeProps> = ({
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className={`inline-flex items-center gap-2 rounded-full border border-border bg-white text-text-primary hover:bg-[#F3F6F8] transition-colors ${badgeSizeClass}`}
-        title="Caliber Readiness Breakdown"
+        aria-expanded={showDetails ? isOpen : undefined}
+        className={`inline-flex items-center gap-2 rounded-control border border-border bg-white text-ink hover:bg-paper transition-colors duration-150 ${badgeSizeClass}`}
+        title="Readiness Score Breakdown"
       >
-        <ShieldCheck className="w-4 h-4 text-brand" />
+        <ShieldCheck className="w-4 h-4 text-brand shrink-0" />
         <span>
-          Caliber Score: <strong className="text-brand font-semibold">{breakdown.total}</strong>
-          <span className="text-text-muted text-[11px] font-normal"> / 100</span>
+          Readiness Score:{' '}
+          <strong className="font-serif text-base font-semibold text-ink">
+            {breakdown.total}
+          </strong>
+          <span className="text-ink-muted text-[11px] font-normal"> / 100</span>
         </span>
-        {showDetails && <ChevronDown className={`w-3.5 h-3.5 text-text-muted transition-transform ${isOpen ? 'rotate-180' : ''}`} />}
+        {showDetails && (
+          <ChevronDown
+            className={`w-3.5 h-3.5 text-ink-muted transition-transform duration-150 ${
+              isOpen ? 'rotate-180' : ''
+            }`}
+          />
+        )}
       </button>
 
       {/* Expanded Breakdown Popover */}
       {showDetails && isOpen && (
-        <div className="absolute right-0 top-full mt-2 w-80 bg-white border border-border rounded-lg shadow-popover p-4 z-50">
-          <div className="flex items-center justify-between pb-2 border-b border-border-subtle">
+        <div className="absolute right-0 top-full mt-2 w-80 bg-white border border-border rounded-card shadow-popover p-5 z-50">
+          <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
             <div>
-              <h4 className="text-xs font-semibold text-text-primary">Caliber Readiness Breakdown</h4>
-              <p className="text-[11px] text-text-secondary">Dossier, AI evaluation &amp; merit validation</p>
+              <h4 className="text-sm font-semibold text-ink">Readiness Breakdown</h4>
+              <p className="text-xs text-ink-muted">Dossier, coaching &amp; peer validation</p>
             </div>
-            <span className="text-sm font-bold text-brand">{breakdown.total} / 100</span>
+            <span className="font-serif text-xl font-semibold text-brand">
+              {breakdown.total}
+              <span className="font-sans text-xs font-normal text-ink-muted"> / 100</span>
+            </span>
           </div>
 
-          <div className="w-full bg-[#EAE8E4] h-2 rounded-full my-3 overflow-hidden">
+          <div className="w-full bg-border-subtle h-2 rounded-full my-3.5 overflow-hidden">
             <div
-              className="h-full bg-brand rounded-full transition-all duration-300"
+              className="h-full bg-amber-warm rounded-full transition-all duration-300"
               style={{ width: `${breakdown.total}%` }}
             />
           </div>
 
-          <div className="space-y-2 text-xs">
+          <div className="space-y-2.5 text-xs">
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-text-primary">
+              <span className="flex items-center gap-2 text-ink">
                 {breakdown.itemsCompleted.hasBasicInfo ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <CheckCircle2 className="w-4 h-4 text-status-good shrink-0" />
                 ) : (
-                  <Circle className="w-3.5 h-3.5 text-text-muted" />
+                  <Circle className="w-4 h-4 text-border-dark shrink-0" />
                 )}
                 Identity &amp; Career Focus
               </span>
-              <span className="font-medium text-text-secondary">{breakdown.basicInfo} / 8 pts</span>
+              <span className="font-medium text-pillar-intelligence">{breakdown.basicInfo} / 8 pts</span>
             </div>
 
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-text-primary">
+              <span className="flex items-center gap-2 text-ink">
                 {breakdown.itemsCompleted.hasSkills ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <CheckCircle2 className="w-4 h-4 text-status-good shrink-0" />
                 ) : (
-                  <Circle className="w-3.5 h-3.5 text-text-muted" />
+                  <Circle className="w-4 h-4 text-border-dark shrink-0" />
                 )}
                 Core Capabilities (3+ skills)
               </span>
-              <span className="font-medium text-text-secondary">{breakdown.skills} / 7 pts</span>
+              <span className="font-medium text-pillar-professionalism">{breakdown.skills} / 7 pts</span>
             </div>
 
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-text-primary">
+              <span className="flex items-center gap-2 text-ink">
                 {breakdown.itemsCompleted.hasExperience ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <CheckCircle2 className="w-4 h-4 text-status-good shrink-0" />
                 ) : (
-                  <Circle className="w-3.5 h-3.5 text-text-muted" />
+                  <Circle className="w-4 h-4 text-border-dark shrink-0" />
                 )}
-                Applied Work &amp; Responsibility
+                Applied Work &amp; Ownership
               </span>
-              <span className="font-medium text-text-secondary">{breakdown.experience} / 8 pts</span>
+              <span className="font-medium text-pillar-communication">{breakdown.experience} / 8 pts</span>
             </div>
 
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-text-primary">
+              <span className="flex items-center gap-2 text-ink">
                 {breakdown.itemsCompleted.hasProjects ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <CheckCircle2 className="w-4 h-4 text-status-good shrink-0" />
                 ) : (
-                  <Circle className="w-3.5 h-3.5 text-text-muted" />
+                  <Circle className="w-4 h-4 text-border-dark shrink-0" />
                 )}
                 Real-World Proof &amp; Projects
               </span>
-              <span className="font-medium text-text-secondary">{breakdown.projects} / 7 pts</span>
+              <span className="font-medium text-pillar-confidence">{breakdown.projects} / 7 pts</span>
             </div>
 
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-text-primary">
+              <span className="flex items-center gap-2 text-ink">
                 {breakdown.itemsCompleted.hasVideo ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <CheckCircle2 className="w-4 h-4 text-status-good shrink-0" />
                 ) : (
-                  <Circle className="w-3.5 h-3.5 text-text-muted" />
+                  <Circle className="w-4 h-4 text-border-dark shrink-0" />
                 )}
                 60s Authentic Video Intro
               </span>
-              <span className="font-medium text-text-secondary">{breakdown.introVideo} / 15 pts</span>
+              <span className="font-medium text-pillar-behavior">{breakdown.introVideo} / 15 pts</span>
             </div>
 
-            <div className="flex items-center justify-between pt-1.5 border-t border-border-subtle">
-              <span className="flex items-center gap-1.5 text-text-primary">
+            <div className="flex items-center justify-between pt-2 border-t border-border-subtle">
+              <span className="flex items-center gap-2 text-ink">
                 {breakdown.itemsCompleted.hasInterview ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <CheckCircle2 className="w-4 h-4 text-status-good shrink-0" />
                 ) : (
-                  <Circle className="w-3.5 h-3.5 text-text-muted" />
+                  <Circle className="w-4 h-4 text-border-dark shrink-0" />
                 )}
-                5-Pillar AI Coach Evaluation
+                5-Pillar Coach Evaluation
               </span>
-              <span className="font-medium text-text-secondary">{breakdown.interviewScore} / 45 pts</span>
+              <span className="font-semibold text-brand">{breakdown.interviewScore} / 45 pts</span>
             </div>
 
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-text-primary">
+              <span className="flex items-center gap-2 text-ink">
                 {breakdown.itemsCompleted.hasEndorsements ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <CheckCircle2 className="w-4 h-4 text-status-good shrink-0" />
                 ) : (
-                  <Circle className="w-3.5 h-3.5 text-text-muted" />
+                  <Circle className="w-4 h-4 text-border-dark shrink-0" />
                 )}
                 Merit-Gated Endorsements
               </span>
-              <span className="font-medium text-text-secondary">{breakdown.endorsements} / 10 pts</span>
+              <span className="font-medium text-ink-muted">{breakdown.endorsements} / 10 pts</span>
             </div>
           </div>
         </div>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Video, CheckCircle2 } from 'lucide-react';
 import { VideoPlayer } from '../profile/VideoPlayer';
+import { Card, Chip, Input } from '../ui';
 
 interface VideoSectionProps {
   videoUrl: string;
@@ -12,71 +13,73 @@ export const VideoSection: React.FC<VideoSectionProps> = ({ videoUrl, fullName, 
   const hasVideo = Boolean(videoUrl && videoUrl.trim().length > 5);
 
   return (
-    <div className="bg-white border border-border rounded-lg p-5 space-y-4">
-      <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
+    <Card padding="md" className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border-subtle">
         <div>
-          <h3 className="text-sm font-semibold text-text-primary flex items-center gap-2">
+          <h3 className="font-serif text-lg font-semibold text-ink flex items-center gap-2">
             <Video className="w-4 h-4 text-brand" />
             60-Second Authentic Video Introduction
           </h3>
-          <p className="text-xs text-text-secondary">
+          <p className="text-xs text-ink-muted mt-0.5">
             Show how you think, sit, and speak in your own natural voice—no robotic scripts.
           </p>
         </div>
-        <span
-          className={`text-xs px-2.5 py-1 rounded-full font-medium flex items-center gap-1 ${
-            hasVideo ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-[#F4F2EE] text-text-secondary'
-          }`}
-        >
+
+        <Chip variant={hasVideo ? 'good' : 'neutral'}>
           {hasVideo ? (
             <>
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+              <CheckCircle2 className="w-3.5 h-3.5" />
               Video Linked
             </>
           ) : (
             'Not Added'
           )}
-        </span>
+        </Chip>
       </div>
 
-      <div>
-        <label className="block text-xs font-semibold text-text-primary mb-1">
-          Video URL (YouTube, Loom, Vimeo, or direct MP4 link)
-        </label>
-        <input
+      <div className="space-y-2.5">
+        <Input
+          label="Video URL (YouTube, Loom, Vimeo, or direct video link)"
           type="url"
           placeholder="https://www.youtube.com/watch?v=... or https://www.loom.com/share/..."
           value={videoUrl}
           onChange={(e) => onChange(e.target.value)}
-          className="w-full px-3 py-2 text-xs border border-border rounded-md focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand text-text-primary"
         />
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-text-secondary">
-          <span className="font-semibold text-text-primary">Accepted platforms:</span>
-          <span className="bg-[#F4F2EE] px-2 py-0.5 rounded text-text-secondary">YouTube</span>
-          <span className="bg-[#F4F2EE] px-2 py-0.5 rounded text-text-secondary">Loom</span>
-          <span className="bg-[#F4F2EE] px-2 py-0.5 rounded text-text-secondary">Vimeo</span>
-          <span className="bg-[#F4F2EE] px-2 py-0.5 rounded text-text-secondary">Direct MP4</span>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+          <span className="font-medium text-ink">Supported:</span>
+          <Chip variant="neutral">YouTube</Chip>
+          <Chip variant="neutral">Loom</Chip>
+          <Chip variant="neutral">Vimeo</Chip>
+          <Chip variant="neutral">Direct MP4</Chip>
         </div>
       </div>
 
       {/* Live Preview */}
-      <div className="pt-2">
-        <p className="text-xs font-semibold text-text-primary mb-2">Video Preview:</p>
+      <div className="space-y-2">
+        <p className="text-sm font-medium text-ink">Video Preview</p>
         <VideoPlayer url={videoUrl} candidateName={fullName} />
       </div>
 
       {/* Presence & Self-Grooming Guide */}
-      <div className="p-3.5 bg-[#F9F9F8] border border-border rounded-md text-xs text-text-secondary space-y-1.5">
-        <p className="font-semibold text-text-primary">
-          Presence &amp; Authenticity Guide (How to Present Yourself):
+      <div className="p-4 bg-paper border border-border rounded-control text-xs text-ink-muted space-y-2">
+        <p className="text-sm font-semibold text-ink">
+          Presence &amp; Posture Guide
         </p>
-        <ul className="list-disc list-inside text-text-secondary space-y-1 pl-1 text-[11px]">
-          <li><strong>Posture &amp; Framing:</strong> Sit upright with relaxed shoulders, camera at eye level, and soft light facing you.</li>
-          <li><strong>0–15s (Who You Are):</strong> Speak calmly in your natural cadence—state what drives your work, not a memorized buzzword list.</li>
-          <li><strong>15–45s (How You Think):</strong> Share one real problem you owned, the decision you made, and what you learned.</li>
-          <li><strong>45–60s (Where You&apos;re Headed):</strong> State clearly what kind of responsibility and team environment brings out your best work.</li>
+        <ul className="list-disc list-inside space-y-1.5 pl-1 leading-relaxed">
+          <li>
+            <strong className="text-ink">Posture &amp; Framing:</strong> Sit upright with relaxed shoulders, camera at eye level, and soft light facing you.
+          </li>
+          <li>
+            <strong className="text-ink">0–15s (Who You Are):</strong> Speak calmly in your natural pace—share what drives your work, not buzzwords.
+          </li>
+          <li>
+            <strong className="text-ink">15–45s (How You Think):</strong> Describe one real problem you owned, the decision you made, and what changed.
+          </li>
+          <li>
+            <strong className="text-ink">45–60s (Where You&apos;re Headed):</strong> State clearly what kind of responsibility and team brings out your best work.
+          </li>
         </ul>
       </div>
-    </div>
+    </Card>
   );
 };

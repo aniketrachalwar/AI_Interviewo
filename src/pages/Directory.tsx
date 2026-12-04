@@ -5,10 +5,11 @@ import { Profile } from '../types/database';
 import { evaluateEndorsementEligibility, listTalentDirectory } from '../lib/endorsementService';
 import { useAuth } from '../context/AuthContext';
 import { getAvatarUrl, generateInitialsAvatar } from '../lib/avatarHelper';
-import { ScoreBadge } from '../components/common/ScoreBadge';
+import { ScoreRing } from '../components/common/ScoreRing';
+import { Button, Card, Chip, EmptyState, Input, Select, Skeleton } from '../components/ui';
 
 export const Directory: React.FC = () => {
-  const { profile: currentUserProfile, isAuthenticated, switchToDemoCandidate } = useAuth();
+  const { profile: currentUserProfile, isAuthenticated } = useAuth();
 
   const [candidates, setCandidates] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -57,58 +58,70 @@ export const Directory: React.FC = () => {
     });
   }, [candidates, searchQuery, selectedSkill, minScore]);
 
+  const resetFilters = () => {
+    setSearchQuery('');
+    setSelectedSkill('');
+    setMinScore(0);
+  };
+
   return (
-    <div className="min-h-screen bg-canvas py-6 sm:py-8">
-      <div className="max-w-[1128px] mx-auto px-4 sm:px-6 space-y-5">
-        
-        {/* Directory Header Card */}
-        <div className="bg-white border border-border rounded-xl p-6 shadow-card space-y-4">
+    <div className="min-h-screen bg-paper py-8 sm:py-12">
+      <div className="max-w-caliber mx-auto px-4 sm:px-6 space-y-6">
+        {/* Header Card */}
+        <Card padding="lg" className="space-y-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-text-primary tracking-tight">
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand">
+                Merit Directory
+              </p>
+              <h1 className="font-serif text-3xl font-semibold text-ink tracking-tight">
                 Readiness Directory
               </h1>
-              <p className="text-xs sm:text-sm text-text-secondary mt-0.5">
-                Zero follower counts or popularity feeds. Candidates are ordered strictly by verified Caliber Readiness Score.
+              <p className="text-sm sm:text-base text-ink-muted max-w-2xl">
+                No follower counts or popularity feeds. Candidates appear in order of their verified Readiness Score.
               </p>
             </div>
 
-            {currentUserProfile ? (
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-border bg-[#F9F9F8] text-xs font-medium text-text-primary shrink-0">
-                <ShieldCheck className="w-4 h-4 text-brand" />
+            {currentUserProfile && (
+              <div className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-control border border-border bg-paper text-sm font-medium text-ink shrink-0">
+                <ShieldCheck className="w-4 h-4 text-brand shrink-0" />
                 <span>
-                  Your Caliber Score: <strong className="text-brand">{currentUserProfile.profile_strength_score || 0}</strong>
+                  Your Readiness Score:{' '}
+                  <strong className="font-serif text-base font-semibold text-brand">
+                    {currentUserProfile.profile_strength_score || 0}
+                  </strong>
                 </span>
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={switchToDemoCandidate}
-                className="px-4 py-1.5 text-xs font-semibold text-brand bg-white hover:bg-brand-light border border-brand rounded-full transition-colors shrink-0"
-              >
-                Sign in as Sample Member (Score 80)
-              </button>
             )}
           </div>
 
-          {/* Search & Filters */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-border-subtle">
-            <div className="md:col-span-6 relative">
-              <Search className="w-4 h-4 text-text-muted absolute left-3 top-2.5" />
-              <input
+          <div className="p-3.5 rounded-control bg-paper border border-border-subtle text-xs sm:text-sm text-ink-muted flex items-start sm:items-center gap-2.5">
+            <Award className="w-4 h-4 text-amber-warm shrink-0 mt-0.5 sm:mt-0" />
+            <span>
+              <strong className="text-ink font-semibold">Merit-gated endorsements:</strong> You can only endorse someone&apos;s skill when your own Readiness Score is strictly higher than theirs.
+            </span>
+          </div>
+        </Card>
+
+        {/* Sticky Filter Bar */}
+        <div className="sticky top-[72px] z-20 bg-white/95 backdrop-blur-sm border border-border rounded-card p-4 shadow-soft">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+            <div className="md:col-span-6">
+              <Input
+                aria-label="Search candidates"
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by name, role, city, or skill (e.g. System Design, Bengaluru)..."
-                className="w-full pl-9 pr-3 py-2 text-xs border border-border rounded-md focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand text-text-primary"
+                placeholder="Search by name, role, city, or capability..."
+                leadingIcon={<Search className="w-4 h-4" />}
               />
             </div>
 
             <div className="md:col-span-3">
-              <select
+              <Select
+                aria-label="Filter by capability"
                 value={selectedSkill}
                 onChange={(e) => setSelectedSkill(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-border rounded-md focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand text-text-primary bg-white"
               >
                 <option value="">All Capabilities</option>
                 {availableSkills.map((skill) => (
@@ -116,162 +129,178 @@ export const Directory: React.FC = () => {
                     {skill}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             <div className="md:col-span-3">
-              <select
+              <Select
+                aria-label="Filter by minimum score"
                 value={minScore}
                 onChange={(e) => setMinScore(Number(e.target.value))}
-                className="w-full px-3 py-2 text-xs border border-border rounded-md focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand text-text-primary bg-white"
               >
                 <option value={0}>All Readiness Scores</option>
-                <option value={40}>Score 40+ (Verified Foundation)</option>
+                <option value={40}>Score 40+ (Foundation)</option>
                 <option value={60}>Score 60+ (Coach Evaluated)</option>
                 <option value={75}>Score 75+ (Standout Readiness)</option>
-              </select>
+              </Select>
             </div>
-          </div>
-
-          {/* Merit Endorsement Rule Callout */}
-          <div className="p-3 bg-[#F9F9F8] border border-border-subtle rounded-md text-[11px] text-text-secondary flex items-center gap-2">
-            <Award className="w-4 h-4 text-brand shrink-0" />
-            <span>
-              <strong>Merit-Gated Endorsements:</strong> You can only endorse a peer&apos;s skill when your own Caliber Score is strictly higher than theirs.
-            </span>
           </div>
         </div>
 
         {/* Directory Results */}
         {loading ? (
-          <div className="bg-white border border-border rounded-xl p-12 text-center shadow-card">
-            <p className="text-xs text-text-secondary">Loading verified dossiers...</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5" aria-busy="true" aria-label="Loading dossiers">
+            {[1, 2, 3, 4].map((idx) => (
+              <Card key={idx} padding="md" className="space-y-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-center gap-3 flex-1">
+                    <Skeleton className="w-14 h-14 rounded-full shrink-0" />
+                    <div className="space-y-2 flex-1">
+                      <Skeleton className="h-4 w-40" />
+                      <Skeleton className="h-3 w-28" />
+                      <Skeleton className="h-3 w-36" />
+                    </div>
+                  </div>
+                  <Skeleton className="w-14 h-14 rounded-full shrink-0" />
+                </div>
+                <Skeleton className="h-4 w-full" />
+                <div className="flex gap-2">
+                  <Skeleton className="h-6 w-20 rounded-full" />
+                  <Skeleton className="h-6 w-24 rounded-full" />
+                  <Skeleton className="h-6 w-16 rounded-full" />
+                </div>
+              </Card>
+            ))}
           </div>
         ) : filteredCandidates.length === 0 ? (
-          <div className="bg-white border border-border rounded-xl p-12 text-center shadow-card space-y-2">
-            <p className="text-sm font-semibold text-text-primary">No matching dossiers found</p>
-            <p className="text-xs text-text-secondary">
-              Try clearing your skill filter or lowering the minimum score threshold.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery('');
-                setSelectedSkill('');
-                setMinScore(0);
-              }}
-              className="mt-2 px-4 py-1.5 text-xs font-semibold text-brand border border-brand rounded-full hover:bg-brand-light transition-colors"
-            >
-              Reset Filters
-            </button>
-          </div>
+          <EmptyState
+            icon={<Search className="w-5 h-5" />}
+            title="No matching dossiers found"
+            description="Try clearing your capability filter or lowering the minimum readiness score."
+            action={
+              <Button variant="outline" size="sm" onClick={resetFilters}>
+                Reset Filters
+              </Button>
+            }
+          />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {filteredCandidates.map((candidate) => {
               const avatar = getAvatarUrl(candidate.avatar_url, candidate.full_name);
               const eligibility = evaluateEndorsementEligibility(
                 isAuthenticated ? currentUserProfile : null,
                 candidate
               );
+              const candidateHandle = candidate.username || candidate.id;
+              const displayHandle = candidate.username || `user_${candidate.id.slice(0, 6)}`;
               const isSelf =
                 currentUserProfile?.id === candidate.id ||
-                currentUserProfile?.username?.toLowerCase() === candidate.username.toLowerCase();
+                (Boolean(currentUserProfile?.username) &&
+                  Boolean(candidate.username) &&
+                  currentUserProfile!.username.toLowerCase() === candidate.username.toLowerCase());
 
               return (
-                <div
+                <Card
                   key={candidate.id}
-                  className="bg-white border border-border rounded-xl p-5 shadow-card flex flex-col justify-between space-y-4 hover:border-border-dark transition-colors"
+                  padding="md"
+                  hoverLift
+                  className="flex flex-col justify-between space-y-5"
                 >
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3">
+                  <div className="space-y-3.5">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex items-start gap-3.5 min-w-0">
                         <img
                           src={avatar}
                           alt={candidate.full_name}
-                          className="w-14 h-14 rounded-full border border-border object-cover shrink-0 bg-[#F4F2EE]"
+                          className="w-14 h-14 rounded-full border border-border object-cover shrink-0 bg-paper"
                           onError={(e) => {
-                            (e.currentTarget as HTMLImageElement).src = generateInitialsAvatar(candidate.full_name);
+                            (e.currentTarget as HTMLImageElement).src = generateInitialsAvatar(
+                              candidate.full_name
+                            );
                           }}
                         />
-                        <div>
+                        <div className="min-w-0">
                           <Link
-                            to={`/u/${candidate.username}`}
-                            className="text-sm font-bold text-text-primary hover:text-brand hover:underline"
+                            to={`/u/${candidateHandle}`}
+                            className="font-serif text-lg font-semibold text-ink hover:text-brand transition-colors block truncate"
                           >
-                            {candidate.full_name}
+                            {candidate.full_name || 'Member'}
                           </Link>
-                          <p className="text-[11px] font-mono text-text-muted">@{candidate.username}</p>
+                          <p className="text-xs font-mono text-ink-muted truncate">
+                            @{displayHandle}
+                          </p>
                           {candidate.location && (
-                            <p className="text-[11px] text-text-secondary flex items-center gap-1 mt-0.5">
-                              <MapPin className="w-3 h-3 text-text-muted" />
-                              {candidate.location}
+                            <p className="text-xs text-ink-muted flex items-center gap-1 mt-1 truncate">
+                              <MapPin className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">{candidate.location}</span>
                             </p>
                           )}
                         </div>
                       </div>
 
-                      <ScoreBadge profile={candidate} size="sm" showDetails={false} />
+                      <ScoreRing
+                        score={candidate.profile_strength_score || 0}
+                        size="sm"
+                        className="shrink-0"
+                      />
                     </div>
 
                     {candidate.headline && (
-                      <p className="text-xs text-text-primary font-medium leading-snug line-clamp-2">
+                      <p className="text-sm text-ink leading-relaxed line-clamp-2">
                         {candidate.headline}
                       </p>
                     )}
 
                     {candidate.skills && candidate.skills.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {candidate.skills.slice(0, 5).map((skill, idx) => (
-                          <span
-                            key={idx}
-                            className="px-2.5 py-0.5 bg-[#F4F2EE] border border-border text-text-secondary text-[11px] rounded-full"
-                          >
+                      <div className="flex flex-wrap gap-2">
+                        {candidate.skills.slice(0, 4).map((skill, idx) => (
+                          <Chip key={idx} variant="neutral">
                             {skill}
-                          </span>
+                          </Chip>
                         ))}
-                        {candidate.skills.length > 5 && (
-                          <span className="px-2 py-0.5 text-[11px] text-text-muted">
-                            +{candidate.skills.length - 5} more
-                          </span>
+                        {candidate.skills.length > 4 && (
+                          <Chip variant="outline">+{candidate.skills.length - 4} more</Chip>
                         )}
                       </div>
                     )}
                   </div>
 
                   {/* Card Footer: Merit Status + Open Dossier */}
-                  <div className="pt-3 border-t border-border-subtle flex items-center justify-between gap-3">
-                    <div className="text-[11px]">
+                  <div className="pt-3.5 border-t border-border-subtle flex flex-wrap items-center justify-between gap-3">
+                    <div className="text-xs">
                       {isSelf ? (
-                        <span className="text-text-muted font-medium">Your Readiness Dossier</span>
+                        <span className="text-ink-muted font-medium">Your Readiness Dossier</span>
                       ) : eligibility.eligible ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span className="inline-flex items-center gap-1.5 text-status-good font-semibold">
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
                           Eligible to endorse
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-text-muted" title={eligibility.reason}>
-                          <Lock className="w-3 h-3" />
+                        <span
+                          className="inline-flex items-center gap-1.5 text-ink-muted"
+                          title={eligibility.reason}
+                        >
+                          <Lock className="w-3.5 h-3.5 shrink-0" />
                           {isAuthenticated
-                            ? `Need score > ${candidate.profile_strength_score || 0} to endorse`
+                            ? 'Your score must be higher to endorse'
                             : 'Sign in to endorse'}
                         </span>
                       )}
                     </div>
 
                     <Link
-                      to={`/u/${candidate.username}`}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline shrink-0"
+                      to={`/u/${candidateHandle}`}
+                      className="min-h-[44px] inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:text-brand-hover transition-colors shrink-0"
                     >
                       <span>Open Dossier</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <ArrowRight className="w-4 h-4" />
                     </Link>
                   </div>
-                </div>
+                </Card>
               );
             })}
           </div>
         )}
-
       </div>
     </div>
   );

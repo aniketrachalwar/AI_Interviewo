@@ -8,298 +8,392 @@ import {
   Compass,
   Award,
   FileText,
-  Play
+  Play,
+  ArrowRight
 } from 'lucide-react';
 import { SAMPLE_PROFILE } from '../lib/mockData';
-import { ScoreBadge } from '../components/common/ScoreBadge';
 import { getAvatarUrl } from '../lib/avatarHelper';
+import { Button, Card, Chip, SectionHeading } from '../components/ui';
+import { ScoreRing } from '../components/common/ScoreRing';
+import { StudioShowcase } from '../components/home/StudioShowcase';
+
+const PILLARS = [
+  {
+    number: '01',
+    name: 'Intelligence',
+    meaning: 'Think clearly under pressure, weigh trade-offs, and explain why you chose a path.',
+    icon: Brain,
+    iconBg: 'bg-pillar-intelligenceBg text-pillar-intelligence',
+    borderAccent: 'border-l-pillar-intelligence',
+  },
+  {
+    number: '02',
+    name: 'Professionalism',
+    meaning: 'Sit upright, hold calm eye contact, and carry quiet workplace maturity in every room.',
+    icon: UserCheck,
+    iconBg: 'bg-pillar-professionalismBg text-pillar-professionalism',
+    borderAccent: 'border-l-pillar-professionalism',
+  },
+  {
+    number: '03',
+    name: 'Communication',
+    meaning: 'Speak clearly and persuasively in your own natural voice, never a memorized script.',
+    icon: Mic,
+    iconBg: 'bg-pillar-communicationBg text-pillar-communication',
+    borderAccent: 'border-l-pillar-communication',
+  },
+  {
+    number: '04',
+    name: 'Confidence',
+    meaning: 'Handle skepticism gracefully, back your own judgment, and stand up for your worth.',
+    icon: ShieldCheck,
+    iconBg: 'bg-pillar-confidenceBg text-pillar-confidence',
+    borderAccent: 'border-l-pillar-confidence',
+  },
+  {
+    number: '05',
+    name: 'Behavior',
+    meaning: 'Show real ownership, resolve disagreement without ego, and learn from every mistake.',
+    icon: Compass,
+    iconBg: 'bg-pillar-behaviorBg text-pillar-behavior',
+    borderAccent: 'border-l-pillar-behavior',
+  },
+];
+
+const STEPS = [
+  {
+    step: '01',
+    title: 'Practice',
+    description:
+      'Speak aloud in realistic coaching sessions. Face thoughtful follow-up questions that sharpen how you think and reply.',
+  },
+  {
+    step: '02',
+    title: 'Build your dossier',
+    description:
+      'Bring together your real work, a 60-second video introduction, and your verified Readiness Score in one clean place.',
+  },
+  {
+    step: '03',
+    title: 'Get seen on merit',
+    description:
+      'Share your link or print-ready dossier with hiring managers—no follower counts, likes, or popularity games.',
+  },
+];
 
 export const Home: React.FC = () => {
   const avatar = getAvatarUrl(SAMPLE_PROFILE.avatar_url, SAMPLE_PROFILE.full_name);
 
   return (
-    <div className="bg-canvas">
-      
-      {/* Hero Section: Left-Aligned 2-Column Split */}
-      <section className="bg-white border-b border-border py-12 sm:py-16 lg:py-20">
-        <div className="max-w-[1128px] mx-auto px-4 sm:px-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            
-            {/* Left Column: Authoritative Headline & Action */}
+    <div className="bg-paper text-ink">
+      {/* 1. HERO SECTION */}
+      <section className="py-14 lg:py-24">
+        <div className="max-w-caliber mx-auto px-4 sm:px-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-center">
+            {/* Left Column: Headline, Subheadline, CTAs, Trust Lines */}
             <div className="lg:col-span-7 space-y-6">
-              <h1 className="text-3xl sm:text-5xl font-light text-text-primary tracking-tight leading-[1.15]">
-                Degrees get you noticed. <br className="hidden sm:inline" />
-                <span className="font-semibold text-brand">Your personal caliber gets you hired.</span>
-              </h1>
-
-              <p className="text-base sm:text-lg text-text-secondary max-w-xl leading-relaxed">
-                Lakhs apply for every role, yet only a few stand out. Caliber is your personal career mastery studio—grooming your intelligence, professionalism, communication, confidence, and behavior in your own authentic voice.
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand">
+                Career Readiness &amp; Interview Coaching
               </p>
 
-              <div className="pt-2 space-y-3 max-w-md">
-                <Link
-                  to="/coach"
-                  className="w-full flex items-center justify-center py-3 px-6 text-sm font-semibold bg-brand hover:bg-brand-hover text-white rounded-full transition-colors shadow-sm"
-                >
-                  Start AI Coaching Session
+              <h1 className="font-serif text-[36px] leading-[42px] sm:text-[56px] sm:leading-[64px] font-semibold text-ink tracking-tight">
+                Degrees get you noticed.{' '}
+                <span className="text-brand">Your personal caliber gets you hired.</span>
+              </h1>
+
+              <p className="text-base leading-[26px] text-ink-muted max-w-xl">
+                Lakhs apply for every role, yet only a few stand out. AI Interviewo helps you build genuine intelligence, composure, communication, confidence, and workplace judgment—in your own real voice.
+              </p>
+
+              <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <Link to="/coach" className="inline-flex">
+                  <Button variant="primary" size="lg" className="w-full sm:w-auto">
+                    Start AI Coaching Session
+                  </Button>
                 </Link>
 
-                <Link
-                  to="/register"
-                  className="w-full flex items-center justify-center py-3 px-6 text-sm font-semibold text-text-primary bg-white hover:bg-[#F3F6F8] border border-border rounded-full transition-colors"
-                >
-                  Build Your Readiness Dossier
+                <Link to="/register" className="inline-flex">
+                  <Button variant="outline" size="lg" className="w-full sm:w-auto">
+                    Build Your Readiness Dossier
+                  </Button>
                 </Link>
               </div>
 
-              <div className="pt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-text-muted">
-                <span className="flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-brand" />
-                  Not a social feed—built for real growth
+              <div className="pt-3 flex flex-wrap items-center gap-x-6 gap-y-2.5 text-sm text-ink-muted">
+                <span className="inline-flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-status-good shrink-0" />
+                  Built for growth, not social feeds
                 </span>
-                <span className="flex items-center gap-1.5">
-                  <Award className="w-4 h-4 text-brand" />
-                  Authentic voice, zero robotic scripts
+                <span className="inline-flex items-center gap-2">
+                  <Award className="w-4 h-4 text-amber-warm shrink-0" />
+                  Your own voice, no canned scripts
                 </span>
-                <span className="flex items-center gap-1.5">
-                  <FileText className="w-4 h-4 text-brand" />
-                  Print-to-PDF dossier ready
+                <span className="inline-flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-brand shrink-0" />
+                  Print-ready PDF dossier
                 </span>
               </div>
             </div>
 
-            {/* Right Column: Flat, Realistic Candidate Readiness Dossier Card */}
-            <div className="lg:col-span-5">
-              <div className="bg-white border border-border rounded-xl shadow-card overflow-hidden">
-                
-                {/* Subtle Corporate Blue Header Strip */}
-                <div className="h-16 bg-[#DCE6F1] relative border-b border-border-subtle">
-                  <div className="absolute top-2 right-3">
-                    <ScoreBadge profile={SAMPLE_PROFILE} size="sm" showDetails={false} />
-                  </div>
-                </div>
-
-                {/* Profile Core Content */}
-                <div className="p-5 pt-0">
-                  <div className="flex items-end justify-between -mt-8 mb-3">
+            {/* Right Column: Live Sample Dossier Card (/u/rohankulkarni) */}
+            <div className="lg:col-span-5 relative animate-fade-up">
+              <div
+                aria-hidden="true"
+                className="animate-orb-slow pointer-events-none absolute -inset-6 rounded-full bg-[radial-gradient(circle_at_60%_40%,rgba(58,63,209,0.16),rgba(242,169,59,0.12)_55%,transparent_75%)] blur-2xl"
+              />
+              <Card padding="lg" className="relative space-y-6">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-start gap-4 min-w-0">
                     <img
                       src={avatar}
                       alt={SAMPLE_PROFILE.full_name}
-                      className="w-16 h-16 rounded-full border-2 border-white object-cover shadow-sm bg-white"
+                      className="w-16 h-16 rounded-full border border-border object-cover shrink-0 bg-paper"
                     />
-                    <Link
-                      to="/u/rohankulkarni"
-                      className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-brand hover:text-brand-hover hover:bg-brand-light rounded-full border border-brand transition-colors"
-                    >
-                      <Play className="w-3 h-3 fill-current" />
-                      Watch 60s Intro
-                    </Link>
-                  </div>
-
-                  <div>
-                    <h3 className="text-base font-semibold text-text-primary leading-tight">
-                      {SAMPLE_PROFILE.full_name}
-                    </h3>
-                    <p className="text-xs text-brand font-mono">@{SAMPLE_PROFILE.username}</p>
-                    <p className="text-xs text-text-secondary mt-1 line-clamp-2">
-                      {SAMPLE_PROFILE.headline}
-                    </p>
-                    <p className="text-[11px] text-text-muted mt-0.5">
-                      {SAMPLE_PROFILE.location}
-                    </p>
-                  </div>
-
-                  {/* Experience Snippet */}
-                  <div className="mt-4 pt-3 border-t border-border-subtle space-y-2">
-                    <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
-                      Applied Ownership
-                    </p>
-                    <div className="text-xs text-text-primary">
-                      <p className="font-medium">Senior Software Engineer • PayGrid India</p>
-                      <p className="text-[11px] text-text-secondary">2023 — Present • Led UPI settlement architecture</p>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold uppercase tracking-[0.1em] text-ink-muted">
+                        Sample Dossier
+                      </p>
+                      <h2 className="font-serif text-xl font-semibold text-ink leading-tight mt-0.5 truncate">
+                        {SAMPLE_PROFILE.full_name}
+                      </h2>
+                      <p className="text-xs font-mono text-brand mt-0.5 truncate">
+                        @{SAMPLE_PROFILE.username}
+                      </p>
+                      <p className="text-xs text-ink-muted mt-1">{SAMPLE_PROFILE.location}</p>
                     </div>
                   </div>
 
-                  {/* Core Capabilities */}
-                  <div className="mt-4 pt-3 border-t border-border-subtle">
-                    <div className="flex flex-wrap gap-1.5">
-                      {SAMPLE_PROFILE.skills.slice(0, 4).map((skill, idx) => (
-                        <span
-                          key={idx}
-                          className="px-2 py-0.5 bg-[#F4F2EE] text-text-secondary text-[11px] rounded-md border border-border"
-                        >
-                          {skill}
-                        </span>
-                      ))}
-                      <span className="px-2 py-0.5 bg-[#F4F2EE] text-text-muted text-[11px] rounded-md">
-                        +{SAMPLE_PROFILE.skills.length - 4} more
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Direct Link to Dossier */}
-                  <div className="mt-4 pt-3 border-t border-border-subtle">
-                    <Link
-                      to="/u/rohankulkarni"
-                      className="text-xs font-semibold text-brand hover:underline block text-center"
-                    >
-                      Open full Readiness Dossier &amp; PDF →
-                    </Link>
-                  </div>
+                  <ScoreRing
+                    score={SAMPLE_PROFILE.profile_strength_score}
+                    size="md"
+                    label="Score"
+                    className="shrink-0"
+                  />
                 </div>
 
-              </div>
-            </div>
+                <p className="text-sm text-ink leading-relaxed">
+                  {SAMPLE_PROFILE.headline}
+                </p>
 
+                <div className="p-4 rounded-control bg-paper border border-border-subtle space-y-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">
+                    Recent Ownership
+                  </p>
+                  <p className="text-sm font-semibold text-ink">
+                    Senior Software Engineer · PayGrid India
+                  </p>
+                  <p className="text-xs text-ink-muted">
+                    2023 — Present · Led payment settlement architecture
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {SAMPLE_PROFILE.skills.slice(0, 4).map((skill, idx) => (
+                    <Chip key={idx} variant="neutral">
+                      {skill}
+                    </Chip>
+                  ))}
+                  <Chip variant="outline">+{SAMPLE_PROFILE.skills.length - 4} more</Chip>
+                </div>
+
+                <div className="pt-2 border-t border-border-subtle flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                  <Link to="/u/rohankulkarni" className="inline-flex">
+                    <Button variant="secondary" size="sm" className="w-full sm:w-auto">
+                      <Play className="w-3.5 h-3.5 fill-current" />
+                      Watch 60s Intro
+                    </Button>
+                  </Link>
+
+                  <Link
+                    to="/u/rohankulkarni"
+                    className="min-h-[44px] inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-brand hover:text-brand-hover transition-colors"
+                  >
+                    <span>Open full dossier</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                </div>
+              </Card>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Feature Section 1: The 5 Pillars of Personal Caliber (White Surface) */}
-      <section className="bg-white border-b border-border py-16">
-        <div className="max-w-[1128px] mx-auto px-4 sm:px-6 space-y-10">
-          <div className="max-w-2xl">
-            <h2 className="text-2xl sm:text-3xl font-light text-text-primary tracking-tight">
-              Self-grooming across the <span className="font-semibold text-text-primary">5 Pillars of Professional Readiness</span>
-            </h2>
-            <p className="text-sm text-text-secondary mt-2">
-              Technical education teaches you syntax and theory. Caliber trains how you think, sit, act, speak, and carry yourself so you earn genuine respect in every room.
-            </p>
-          </div>
+      {/* 1B. INTERACTIVE STUDIO SHOWCASE & BENTO GRAPHICS */}
+      <section className="bg-paper pb-14 lg:pb-24">
+        <div className="max-w-caliber mx-auto px-4 sm:px-6">
+          <StudioShowcase />
+        </div>
+      </section>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-            
-            <div className="bg-white border border-border rounded-lg p-5 space-y-3">
-              <div className="w-9 h-9 rounded bg-brand-light text-brand flex items-center justify-center">
-                <Brain className="w-5 h-5" />
+      {/* 2. THE 5 PILLARS SECTION (Editorial Asymmetric Showcase on White) */}
+      <section className="bg-white border-y border-border py-14 lg:py-24">
+        <div className="max-w-caliber mx-auto px-4 sm:px-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+            <div className="lg:col-span-4 lg:sticky lg:top-24 space-y-4">
+              <SectionHeading
+                eyebrow="What AI Interviewo Trains"
+                title="Five pillars of genuine readiness"
+                subtitle="Technical education covers theory. AI Interviewo coaches how you think, sit, speak, and carry yourself so hiring managers trust you before round one ends."
+              />
+              <div className="p-4 rounded-control bg-paper border border-border text-sm text-ink-muted leading-relaxed">
+                Every coaching session evaluates all five pillars individually—never flattening you into a generic template.
               </div>
-              <h3 className="text-sm font-semibold text-text-primary">1. Intelligence</h3>
-              <p className="text-xs text-text-secondary leading-relaxed">
-                Think clearly under pressure, weigh trade-offs, and explain the reasoning behind your decisions.
-              </p>
             </div>
 
-            <div className="bg-white border border-border rounded-lg p-5 space-y-3">
-              <div className="w-9 h-9 rounded bg-brand-light text-brand flex items-center justify-center">
-                <UserCheck className="w-5 h-5" />
-              </div>
-              <h3 className="text-sm font-semibold text-text-primary">2. Professionalism</h3>
-              <p className="text-xs text-text-secondary leading-relaxed">
-                Master posture, workplace etiquette, how to present yourself on camera, and executive composure.
-              </p>
-            </div>
+            <div className="lg:col-span-8 space-y-4">
+              {PILLARS.map((pillar) => {
+                const Icon = pillar.icon;
+                return (
+                  <Card
+                    key={pillar.number}
+                    padding="md"
+                    hoverLift
+                    className={`border-l-4 ${pillar.borderAccent}`}
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                      <div className="flex items-center gap-4 shrink-0">
+                        <span className="font-serif text-2xl font-semibold text-ink-muted/60 w-8">
+                          {pillar.number}
+                        </span>
+                        <div
+                          className={`w-11 h-11 rounded-control flex items-center justify-center ${pillar.iconBg}`}
+                        >
+                          <Icon className="w-5 h-5" />
+                        </div>
+                      </div>
 
-            <div className="bg-white border border-border rounded-lg p-5 space-y-3">
-              <div className="w-9 h-9 rounded bg-brand-light text-brand flex items-center justify-center">
-                <Mic className="w-5 h-5" />
-              </div>
-              <h3 className="text-sm font-semibold text-text-primary">3. Communication</h3>
-              <p className="text-xs text-text-secondary leading-relaxed">
-                Articulate complex ideas cleanly and persuasively in your own natural voice—never robotic scripts.
-              </p>
+                      <div className="space-y-1">
+                        <h3 className="text-xl font-semibold text-ink tracking-tight">
+                          {pillar.name}
+                        </h3>
+                        <p className="text-sm text-ink-muted leading-relaxed">
+                          {pillar.meaning}
+                        </p>
+                      </div>
+                    </div>
+                  </Card>
+                );
+              })}
             </div>
-
-            <div className="bg-white border border-border rounded-lg p-5 space-y-3">
-              <div className="w-9 h-9 rounded bg-brand-light text-brand flex items-center justify-center">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <h3 className="text-sm font-semibold text-text-primary">4. Confidence</h3>
-              <p className="text-xs text-text-secondary leading-relaxed">
-                Overcome hesitation, handle pushback gracefully, and stand up for your ideas and your worth.
-              </p>
-            </div>
-
-            <div className="bg-white border border-border rounded-lg p-5 space-y-3">
-              <div className="w-9 h-9 rounded bg-brand-light text-brand flex items-center justify-center">
-                <Compass className="w-5 h-5" />
-              </div>
-              <h3 className="text-sm font-semibold text-text-primary">5. Behavior</h3>
-              <p className="text-xs text-text-secondary leading-relaxed">
-                Demonstrate accountability, calm conflict resolution, and mature judgment in team environments.
-              </p>
-            </div>
-
           </div>
         </div>
       </section>
 
-      {/* Feature Section 2: Why Caliber is Not Social Media (Warm Gray Canvas) */}
-      <section className="bg-canvas border-b border-border py-16">
-        <div className="max-w-[1128px] mx-auto px-4 sm:px-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            
-            {/* For Candidates */}
-            <div className="bg-white border border-border rounded-lg p-6 space-y-4">
-              <span className="text-xs font-semibold text-brand uppercase tracking-wider">
-                For Job Seekers &amp; Graduates
-              </span>
-              <h3 className="text-xl font-semibold text-text-primary tracking-tight">
-                Stop blending into lakhs of identical resumes
-              </h3>
-              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-                Social platforms reward generic templates where everyone writes the same buzzwords. Caliber trains your real personality—helping you refine how you speak, think, and carry yourself so you enter any interview across India or abroad with quiet authority.
-              </p>
-              <div className="pt-2">
-                <Link
-                  to="/register"
-                  className="inline-flex items-center text-xs font-semibold text-brand hover:underline"
-                >
-                  Start building your dossier →
+      {/* 3. HOW IT WORKS IN 3 STEPS */}
+      <section className="bg-paper py-14 lg:py-24">
+        <div className="max-w-caliber mx-auto px-4 sm:px-6 space-y-10">
+          <SectionHeading
+            eyebrow="How It Works"
+            title="Three steady steps from applicant to standout"
+            subtitle="No clutter, no endless feed. Focus purely on preparing yourself and presenting honest proof."
+          />
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {STEPS.map((item) => (
+              <Card key={item.step} padding="lg" hoverLift className="space-y-4">
+                <div className="inline-flex items-center justify-center px-3 py-1 rounded-full bg-amber-soft text-[#9A630D] font-serif text-sm font-semibold">
+                  Step {item.step}
+                </div>
+                <h3 className="font-serif text-2xl font-semibold text-ink tracking-tight">
+                  {item.title}
+                </h3>
+                <p className="text-sm text-ink-muted leading-relaxed">
+                  {item.description}
+                </p>
+              </Card>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 4. TWO AUDIENCE BLOCKS */}
+      <section className="bg-white border-y border-border py-14 lg:py-24">
+        <div className="max-w-caliber mx-auto px-4 sm:px-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
+            {/* Candidates & Graduates */}
+            <Card padding="lg" tone="paper" className="flex flex-col justify-between space-y-6">
+              <div className="space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand">
+                  For Candidates &amp; Graduates
+                </p>
+                <h3 className="font-serif text-2xl sm:text-[28px] font-semibold text-ink tracking-tight leading-snug">
+                  Stop blending into lakhs of identical resumes
+                </h3>
+                <p className="text-base text-ink-muted leading-[26px]">
+                  Practice speaking with clarity, refine your posture and presence, and share a calm, credible dossier that proves how you think.
+                </p>
+              </div>
+              <div>
+                <Link to="/register" className="inline-flex">
+                  <Button variant="primary">
+                    Build your dossier
+                    <ArrowRight className="w-4 h-4" />
+                  </Button>
                 </Link>
               </div>
-            </div>
+            </Card>
 
-            {/* For Employers */}
-            <div className="bg-white border border-border rounded-lg p-6 space-y-4">
-              <span className="text-xs font-semibold text-brand uppercase tracking-wider">
-                For Hiring Managers &amp; Teams
-              </span>
-              <h3 className="text-xl font-semibold text-text-primary tracking-tight">
-                Evaluate real presence and clarity before round one
-              </h3>
-              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-                Skip hundreds of unverified keyword-stuffed PDFs. Review structured Readiness Dossiers with a candidate&apos;s authentic 60-second video introduction, real project proof, and verified communication &amp; reasoning scores.
-              </p>
-              <div className="pt-2">
-                <Link
-                  to="/directory"
-                  className="inline-flex items-center text-xs font-semibold text-brand hover:underline"
-                >
-                  Browse the Readiness Directory →
+            {/* Hiring Managers */}
+            <Card padding="lg" tone="paper" className="flex flex-col justify-between space-y-6">
+              <div className="space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand">
+                  For Hiring Managers
+                </p>
+                <h3 className="font-serif text-2xl sm:text-[28px] font-semibold text-ink tracking-tight leading-snug">
+                  See real presence and clarity before round one
+                </h3>
+                <p className="text-base text-ink-muted leading-[26px]">
+                  Skip keyword-stuffed resumes. Review candidates ordered by verified readiness, with 60-second video introductions and peer-gated endorsements.
+                </p>
+              </div>
+              <div>
+                <Link to="/directory" className="inline-flex">
+                  <Button variant="outline">
+                    Explore the directory
+                    <ArrowRight className="w-4 h-4" />
+                  </Button>
                 </Link>
               </div>
-            </div>
-
+            </Card>
           </div>
         </div>
       </section>
 
-      {/* Section 3: Clean Corporate Bottom CTA (Pure White Band) */}
-      <section className="bg-white py-16 text-center">
-        <div className="max-w-[1128px] mx-auto px-4 sm:px-6 space-y-5">
-          <h2 className="text-2xl sm:text-3xl font-light text-text-primary tracking-tight">
-            Develop yourself—<span className="font-semibold text-brand">don&apos;t copy someone else&apos;s script</span>
-          </h2>
-          <p className="text-sm text-text-secondary max-w-lg mx-auto">
-            Create your Personal Readiness Dossier, record your 60-second introduction, and start building lasting career confidence today.
+      {/* 5. CLOSING DARK INDIGO CTA BAND */}
+      <section className="relative overflow-hidden bg-ink text-white py-14 lg:py-24">
+        <div
+          aria-hidden="true"
+          className="animate-orb-reverse pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[320px] rounded-full bg-[radial-gradient(circle,rgba(58,63,209,0.45),rgba(15,118,110,0.22)_55%,transparent_75%)] blur-3xl"
+        />
+        <div className="relative max-w-caliber mx-auto px-4 sm:px-6 text-center space-y-6">
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-amber-warm">
+            Start Today
           </p>
-          <div className="pt-3 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              to="/register"
-              className="px-6 py-2.5 text-xs sm:text-sm font-semibold bg-brand hover:bg-brand-hover text-white rounded-full transition-colors shadow-sm"
-            >
-              Get started for free
+          <h2 className="font-serif text-3xl sm:text-[42px] sm:leading-[50px] font-semibold tracking-tight max-w-2xl mx-auto">
+            Develop yourself, don&apos;t copy someone else&apos;s script.
+          </h2>
+          <p className="text-base text-white/75 max-w-lg mx-auto leading-[26px]">
+            Create your Personal Readiness Dossier, record a 60-second introduction, and practice in your own authentic voice.
+          </p>
+
+          <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
+            <Link to="/register" className="inline-flex justify-center">
+              <Button variant="inverse" size="lg" className="w-full sm:w-auto">
+                Get started free
+              </Button>
             </Link>
-            <Link
-              to="/u/rohankulkarni"
-              className="px-6 py-2.5 text-xs sm:text-sm font-semibold text-text-primary bg-white hover:bg-[#F3F6F8] border border-border rounded-full transition-colors"
-            >
-              View sample dossier
+            <Link to="/u/rohankulkarni" className="inline-flex justify-center">
+              <Button
+                variant="outline"
+                size="lg"
+                className="w-full sm:w-auto !bg-transparent !text-white !border-white/30 hover:!bg-white/10"
+              >
+                View sample dossier
+              </Button>
             </Link>
           </div>
         </div>
       </section>
-
     </div>
   );
 };

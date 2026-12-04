@@ -12,36 +12,38 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ url, candidateName }) 
 
   if (!url || !parsed) {
     return (
-      <div className="no-print bg-[#F9F9F8] border border-dashed border-border rounded-lg p-6 text-center text-text-secondary">
-        <Video className="w-8 h-8 text-text-muted mx-auto mb-2" />
-        <p className="text-xs font-semibold text-text-primary">No 60-Second Video Introduction</p>
-        <p className="text-[11px] text-text-secondary mt-1 max-w-sm mx-auto">
-          Candidates with a 60-second video elevator pitch earn higher profile strength and increased recruiter engagement.
+      <div className="no-print bg-paper border border-dashed border-border-dark rounded-control p-8 text-center text-ink-muted">
+        <div className="w-11 h-11 rounded-full bg-white border border-border flex items-center justify-center mx-auto mb-3 text-ink-muted">
+          <Video className="w-5 h-5" />
+        </div>
+        <p className="text-sm font-semibold text-ink">No 60-Second Video Introduction</p>
+        <p className="text-xs text-ink-muted mt-1 max-w-sm mx-auto leading-relaxed">
+          Adding a 60-second introduction lets hiring managers hear your natural voice and composure before the first conversation.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="video-container bg-white rounded-lg border border-border overflow-hidden">
-      <div className="px-4 py-2.5 border-b border-border bg-[#F9F9F8] flex items-center justify-between text-xs">
+    <div className="video-container bg-white rounded-card border border-border overflow-hidden shadow-soft">
+      <div className="px-4 py-3 border-b border-border-subtle bg-paper flex items-center justify-between text-xs">
         <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
-          <span className="font-semibold text-text-primary">60-Second Video Introduction</span>
+          <span className="w-2 h-2 rounded-full bg-status-good" aria-hidden="true" />
+          <span className="font-semibold text-ink">60-Second Video Introduction</span>
         </div>
         <a
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-1 text-text-secondary hover:text-brand transition-colors text-[11px]"
+          className="min-h-[36px] inline-flex items-center gap-1.5 text-ink-muted hover:text-brand transition-colors text-xs font-medium"
           title="Open original video"
         >
           <span>View Source</span>
-          <ExternalLink className="w-3 h-3" />
+          <ExternalLink className="w-3.5 h-3.5" />
         </a>
       </div>
 
-      <div className="relative aspect-video bg-black flex items-center justify-center">
+      <div className="relative aspect-video bg-ink flex items-center justify-center">
         {parsed.isDirectVideo ? (
           <video
             src={parsed.embedUrl}

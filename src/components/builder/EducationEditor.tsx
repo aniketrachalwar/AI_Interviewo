@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { GraduationCap, Plus, Trash2, ChevronDown, ChevronUp } from 'lucide-react';
 import { Education } from '../../types/database';
+import { Button, Card, Input } from '../ui';
 
 interface EducationEditorProps {
   education: Education[];
@@ -32,33 +33,31 @@ export const EducationEditor: React.FC<EducationEditorProps> = ({ education, onC
   };
 
   return (
-    <div className="bg-white border border-border rounded-lg p-5 space-y-4">
-      <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
+    <Card padding="md" className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border-subtle">
         <div>
-          <h3 className="text-sm font-semibold text-text-primary flex items-center gap-2">
+          <h3 className="font-serif text-lg font-semibold text-ink flex items-center gap-2">
             <GraduationCap className="w-4 h-4 text-brand" />
             Education
           </h3>
-          <p className="text-xs text-text-secondary">Add universities, degrees, and academic qualifications.</p>
+          <p className="text-xs text-ink-muted mt-0.5">
+            Add universities, degrees, and academic qualifications.
+          </p>
         </div>
-        <button
-          type="button"
-          onClick={addEducation}
-          className="px-3 py-1.5 text-xs font-semibold bg-brand text-white rounded-full hover:bg-brand-hover transition-colors flex items-center gap-1"
-        >
+        <Button type="button" variant="primary" size="sm" onClick={addEducation}>
           <Plus className="w-3.5 h-3.5" />
           Add education
-        </button>
+        </Button>
       </div>
 
       {education.length === 0 ? (
-        <div className="text-center py-6 border border-dashed border-border rounded-lg">
-          <GraduationCap className="w-8 h-8 text-text-muted mx-auto mb-2" />
-          <p className="text-xs text-text-secondary">No academic education listed yet.</p>
+        <div className="text-center py-6 border border-dashed border-border-dark rounded-control bg-paper/50">
+          <GraduationCap className="w-7 h-7 text-ink-muted mx-auto mb-2" />
+          <p className="text-sm text-ink-muted">No academic education listed yet.</p>
           <button
             type="button"
             onClick={addEducation}
-            className="mt-2 text-xs font-semibold text-brand hover:underline"
+            className="mt-2 min-h-[40px] px-3 text-xs font-semibold text-brand hover:underline"
           >
             + Add degree or program
           </button>
@@ -70,103 +69,89 @@ export const EducationEditor: React.FC<EducationEditorProps> = ({ education, onC
             return (
               <div
                 key={edu.id || index}
-                className="border border-border rounded-lg overflow-hidden transition-colors"
+                className="border border-border rounded-control overflow-hidden bg-white"
               >
                 <div
-                  className="px-4 py-3 bg-[#F9F9F8] flex items-center justify-between cursor-pointer hover:bg-[#F3F6F8]"
+                  className="px-4 py-3 bg-paper flex items-center justify-between cursor-pointer hover:bg-border-subtle/60 transition-colors"
                   onClick={() => setExpandedId(isExpanded ? null : edu.id)}
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded bg-[#EBF4FD] text-brand flex items-center justify-center font-semibold text-xs">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-8 h-8 rounded-[10px] bg-brand-light text-brand flex items-center justify-center font-semibold text-xs shrink-0">
                       {index + 1}
                     </div>
-                    <div>
-                      <h4 className="text-xs font-semibold text-text-primary">
+                    <div className="min-w-0">
+                      <h4 className="text-sm font-semibold text-ink truncate">
                         {edu.degree || 'Degree'} {edu.field ? `in ${edu.field}` : ''}
                       </h4>
-                      <p className="text-[11px] text-text-secondary">
+                      <p className="text-xs text-ink-muted truncate">
                         {edu.institution || 'Institution'} ({edu.start_year || 'Year'} — {edu.end_year || 'Year'})
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         removeEducation(edu.id);
                       }}
-                      className="p-1 text-text-muted hover:text-red-600 transition-colors"
+                      className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-control text-ink-muted hover:text-status-error hover:bg-status-errorBg transition-colors"
                       title="Delete education"
+                      aria-label="Delete education"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
-                    {isExpanded ? <ChevronUp className="w-4 h-4 text-text-muted" /> : <ChevronDown className="w-4 h-4 text-text-muted" />}
+                    <span className="p-1.5 text-ink-muted">
+                      {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                    </span>
                   </div>
                 </div>
 
                 {isExpanded && (
-                  <div className="p-4 space-y-3 bg-white border-t border-border-subtle">
-                    <div>
-                      <label className="block text-xs font-semibold text-text-primary mb-1">
-                        School / University *
-                      </label>
-                      <input
+                  <div className="p-4 space-y-4 bg-white border-t border-border-subtle">
+                    <Input
+                      label="School / University *"
+                      type="text"
+                      placeholder="e.g. National Institute of Technology Surathkal"
+                      value={edu.institution}
+                      onChange={(e) => updateEducation(edu.id, { institution: e.target.value })}
+                    />
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Input
+                        label="Degree *"
                         type="text"
-                        placeholder="e.g. University of California, Berkeley"
-                        value={edu.institution}
-                        onChange={(e) => updateEducation(edu.id, { institution: e.target.value })}
-                        className="w-full px-3 py-1.5 text-xs border border-border rounded-md focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand text-text-primary"
+                        placeholder="e.g. B.Tech, Bachelor of Science"
+                        value={edu.degree}
+                        onChange={(e) => updateEducation(edu.id, { degree: e.target.value })}
+                      />
+
+                      <Input
+                        label="Field of Study"
+                        type="text"
+                        placeholder="e.g. Computer Science & Engineering"
+                        value={edu.field}
+                        onChange={(e) => updateEducation(edu.id, { field: e.target.value })}
                       />
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-text-primary mb-1">Degree *</label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Bachelor of Science"
-                          value={edu.degree}
-                          onChange={(e) => updateEducation(edu.id, { degree: e.target.value })}
-                          className="w-full px-3 py-1.5 text-xs border border-border rounded-md focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand text-text-primary"
-                        />
-                      </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Input
+                        label="Start Year"
+                        type="text"
+                        placeholder="e.g. 2017"
+                        value={edu.start_year}
+                        onChange={(e) => updateEducation(edu.id, { start_year: e.target.value })}
+                      />
 
-                      <div>
-                        <label className="block text-xs font-semibold text-text-primary mb-1">Field of Study</label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Computer Science & Engineering"
-                          value={edu.field}
-                          onChange={(e) => updateEducation(edu.id, { field: e.target.value })}
-                          className="w-full px-3 py-1.5 text-xs border border-border rounded-md focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand text-text-primary"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-text-primary mb-1">Start Year</label>
-                        <input
-                          type="text"
-                          placeholder="e.g. 2016"
-                          value={edu.start_year}
-                          onChange={(e) => updateEducation(edu.id, { start_year: e.target.value })}
-                          className="w-full px-3 py-1.5 text-xs border border-border rounded-md focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand text-text-primary"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-text-primary mb-1">Graduation Year</label>
-                        <input
-                          type="text"
-                          placeholder="e.g. 2020"
-                          value={edu.end_year}
-                          onChange={(e) => updateEducation(edu.id, { end_year: e.target.value })}
-                          className="w-full px-3 py-1.5 text-xs border border-border rounded-md focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand text-text-primary"
-                        />
-                      </div>
+                      <Input
+                        label="Graduation Year"
+                        type="text"
+                        placeholder="e.g. 2021"
+                        value={edu.end_year}
+                        onChange={(e) => updateEducation(edu.id, { end_year: e.target.value })}
+                      />
                     </div>
                   </div>
                 )}
@@ -175,6 +160,6 @@ export const EducationEditor: React.FC<EducationEditorProps> = ({ education, onC
           })}
         </div>
       )}
-    </div>
+    </Card>
   );
 };

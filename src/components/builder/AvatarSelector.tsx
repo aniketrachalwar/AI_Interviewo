@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { User, Link as LinkIcon } from 'lucide-react';
 import { PROFESSIONAL_HEADSHOTS, generateInitialsAvatar, getAvatarUrl } from '../../lib/avatarHelper';
+import { Button, Card, Input, Tabs } from '../ui';
 
 interface AvatarSelectorProps {
   avatarUrl: string;
@@ -33,42 +34,32 @@ export const AvatarSelector: React.FC<AvatarSelectorProps> = ({ avatarUrl, fullN
   const displayAvatar = getAvatarUrl(avatarUrl, fullName);
 
   return (
-    <div className="bg-white border border-border rounded-lg p-5 space-y-4">
-      <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
+    <Card padding="md" className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border-subtle">
         <div>
-          <h3 className="text-sm font-semibold text-text-primary">Profile Photo</h3>
-          <p className="text-xs text-text-secondary">
-            Select a verified corporate headshot, generate your monogram, or link your image.
+          <h3 className="font-serif text-lg font-semibold text-ink">Profile Photo</h3>
+          <p className="text-xs text-ink-muted">
+            Select a clean headshot, generate your initials monogram, or paste an image link.
           </p>
         </div>
-        <div className="flex gap-1 bg-[#F4F2EE] p-0.5 rounded-full text-xs">
-          <button
-            type="button"
-            onClick={() => setMode('presets')}
-            className={`px-3 py-1 rounded-full font-medium transition-colors ${
-              mode === 'presets' ? 'bg-white text-text-primary shadow-sm' : 'text-text-secondary hover:text-text-primary'
-            }`}
-          >
-            Presets
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('custom')}
-            className={`px-3 py-1 rounded-full font-medium transition-colors ${
-              mode === 'custom' ? 'bg-white text-text-primary shadow-sm' : 'text-text-secondary hover:text-text-primary'
-            }`}
-          >
-            Custom URL
-          </button>
-        </div>
+
+        <Tabs<'presets' | 'custom'>
+          ariaLabel="Photo source"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: 'presets', label: 'Presets' },
+            { value: 'custom', label: 'Custom URL' },
+          ]}
+        />
       </div>
 
       <div className="flex flex-col sm:flex-row items-center gap-5">
-        <div className="relative shrink-0">
+        <div className="shrink-0">
           <img
             src={displayAvatar}
             alt={fullName || 'Avatar'}
-            className="w-20 h-20 rounded-full border border-border object-cover bg-[#F4F2EE]"
+            className="w-20 h-20 rounded-full border-2 border-border object-cover bg-paper"
             onError={(e) => {
               (e.currentTarget as HTMLImageElement).src = generateInitialsAvatar(fullName);
             }}
@@ -81,7 +72,7 @@ export const AvatarSelector: React.FC<AvatarSelectorProps> = ({ avatarUrl, fullN
               <button
                 type="button"
                 onClick={handleUseInitials}
-                className="px-3 py-1.5 text-xs border border-border rounded-full hover:border-brand hover:text-brand text-text-primary transition-colors flex items-center gap-1.5 font-medium"
+                className="min-h-[40px] px-3.5 py-1.5 text-xs border border-border rounded-full hover:border-brand hover:text-brand text-ink bg-paper transition-colors inline-flex items-center gap-1.5 font-medium"
               >
                 <User className="w-3.5 h-3.5 text-brand" />
                 Initials Monogram
@@ -92,7 +83,7 @@ export const AvatarSelector: React.FC<AvatarSelectorProps> = ({ avatarUrl, fullN
                   key={item.name}
                   type="button"
                   onClick={() => handleSelectPreset(item.url)}
-                  className="px-3 py-1.5 text-xs border border-border rounded-full hover:border-brand hover:text-brand text-text-secondary transition-colors font-medium"
+                  className="min-h-[40px] px-3.5 py-1.5 text-xs border border-border rounded-full hover:border-brand hover:text-brand text-ink-muted bg-white transition-colors font-medium"
                 >
                   {item.name}
                 </button>
@@ -101,30 +92,27 @@ export const AvatarSelector: React.FC<AvatarSelectorProps> = ({ avatarUrl, fullN
           </div>
         ) : (
           <form onSubmit={handleCustomSubmit} className="w-full space-y-2">
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <LinkIcon className="absolute left-3 top-2.5 w-3.5 h-3.5 text-text-muted" />
-                <input
+            <div className="flex flex-col sm:flex-row gap-2">
+              <div className="flex-1">
+                <Input
+                  aria-label="Custom image URL"
                   type="url"
                   placeholder="https://example.com/your-headshot.jpg"
                   value={customInput}
                   onChange={(e) => setCustomInput(e.target.value)}
-                  className="w-full pl-8 pr-3 py-1.5 text-xs border border-border rounded-md focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand text-text-primary"
+                  leadingIcon={<LinkIcon className="w-4 h-4" />}
                 />
               </div>
-              <button
-                type="submit"
-                className="px-4 py-1.5 text-xs font-semibold bg-brand text-white rounded-full hover:bg-brand-hover transition-colors"
-              >
+              <Button type="submit" variant="primary" size="md">
                 Apply
-              </button>
+              </Button>
             </div>
-            <p className="text-[11px] text-text-muted">
-              Paste a public image link from LinkedIn, GitHub, or your corporate website.
+            <p className="text-xs text-ink-muted">
+              Paste a public image link from your website or portfolio.
             </p>
           </form>
         )}
       </div>
-    </div>
+    </Card>
   );
 };
