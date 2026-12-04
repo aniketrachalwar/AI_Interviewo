@@ -27,8 +27,12 @@ import { Button, Chip } from '../ui';
 import { ScoreRing } from '../common/ScoreRing';
 import {
   BrowserSpeechRecognition,
+  ConcreteLanguageCode,
+  VOICE_LANGUAGES,
   VOICE_TONES,
+  VoiceLanguageCode,
   VoiceToneId,
+  detectLanguageFromText,
   getSpeechRecognitionConstructor,
   speakPrompt,
   stopSpeaking,
@@ -112,6 +116,8 @@ export const StudioShowcase: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ShowcaseTab>('coach');
   const [activeFocus, setActiveFocus] = useState<CoachFocusArea>('balanced');
   const [voiceTone, setVoiceTone] = useState<VoiceToneId>('calm-mentor');
+  const [languageSetting, setLanguageSetting] = useState<VoiceLanguageCode>('auto');
+  const [activeLang, setActiveLang] = useState<ConcreteLanguageCode>('en-IN');
   const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [selectedVoiceURI, setSelectedVoiceURI] = useState<string>('');
   const [autoListen, setAutoListen] = useState<boolean>(true);
@@ -132,21 +138,28 @@ export const StudioShowcase: React.FC = () => {
   const [totalSpokenWords, setTotalSpokenWords] = useState<number>(0);
   const [totalSpeakSeconds, setTotalSpeakSeconds] = useState<number>(0);
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [assistantSource, setAssistantSource] = useState<'live-ai' | 'local-studio' | null>(null);
+  const [fallbackReason, setFallbackReason] = useState<string | null>(null);
 
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const cancelSpeechRef = useRef<(() => void) | null>(null);
   const silenceTimerRef = useRef<number | null>(null);
+  const manualStopRef = useRef<boolean>(false);
   const liveTranscriptRef = useRef<string>('');
   const turnStartTimeRef = useRef<number>(0);
   const threadEndRef = useRef<HTMLDivElement | null>(null);
   const autoListenRef = useRef<boolean>(autoListen);
   const voiceToneRef = useRef<VoiceToneId>(voiceTone);
+  const languageSettingRef = useRef<VoiceLanguageCode>(languageSetting);
+  const activeLangRef = useRef<ConcreteLanguageCode>(activeLang);
   const selectedVoiceURIRef = useRef<string>(selectedVoiceURI);
   const activeFocusRef = useRef<CoachFocusArea>(activeFocus);
   const messagesRef = useRef<DialogueMessage[]>(messages);
 
   autoListenRef.current = autoListen;
   voiceToneRef.current = voiceTone;
+  languageSettingRef.current = languageSetting;
+  activeLangRef.current = activeLang;
   selectedVoiceURIRef.current = selectedVoiceURI;
   activeFocusRef.current = activeFocus;
   messagesRef.current = messages;
@@ -182,6 +195,7 @@ export const StudioShowcase: React.FC = () => {
   };
 
   const stopMicCapture = () => {
+    manualStopRef.current = true;
     clearSilenceTimer();
     if (recognitionRef.current) {
       try {
@@ -236,29 +250,56 @@ export const StudioShowcase: React.FC = () => {
     setTotalSpokenWords((prev) => prev + wordsInTurn);
     setTotalSpeakSeconds((prev) => prev + turnSeconds);
 
+    const priorMessages = messagesRef.current;
+    const latestCoachQuestion =
+      [...priorMessages].reverse().find((m) => m.role === 'coach')?.text ||
+      FOCUS_PREVIEWS[activeFocusRef.current].prompt;
+
     const userMsg: DialogueMessage = {
       id: `user-${Date.now()}`,
       role: 'candidate',
       text: cleaned
     };
-    const nextHistory = [...messagesRef.current, userMsg];
+    const nextHistory = [...priorMessages, userMsg];
     setMessages(nextHistory);
     setIsThinking(true);
 
     try {
       const currentFocusMeta = FOCUS_PREVIEWS[activeFocusRef.current];
+      const detectedBeforeCall =
+        languageSettingRef.current === 'auto'
+          ? detectLanguageFromText(cleaned, activeLangRef.current)
+          : languageSettingRef.current;
+
       const followUp = await generateDynamicFollowUp({
         targetRole: 'Software Engineer',
         pillar: currentFocusMeta.pillar,
-        question: currentFocusMeta.prompt,
+        question: latestCoachQuestion,
         answer: cleaned,
         focusArea: activeFocusRef.current,
         voiceTone: voiceToneRef.current,
-        conversationHistory: nextHistory.map((m) => ({
+        preferredLanguage:
+          languageSettingRef.current === 'auto'
+            ? detectedBeforeCall
+            : languageSettingRef.current,
+        conversationHistory: priorMessages.map((m) => ({
           role: m.role === 'coach' ? 'coach' : 'candidate',
-          text: m.text
+          text: m.observation ? `${m.observation} ${m.text}` : m.text
         }))
       });
+
+      const resolvedLang = (followUp.detectedLanguage || detectedBeforeCall) as ConcreteLanguageCode;
+      if (VOICE_LANGUAGES[resolvedLang]) {
+        activeLangRef.current = resolvedLang;
+        setActiveLang(resolvedLang);
+        if (languageSettingRef.current !== 'auto' && resolvedLang !== languageSettingRef.current) {
+          languageSettingRef.current = resolvedLang;
+          setLanguageSetting(resolvedLang);
+        }
+      }
+
+      setAssistantSource(followUp.source || 'local-studio');
+      setFallbackReason(followUp.fallbackReason || null);
 
       const spokenReply = `${followUp.briefObservation} ${followUp.followUpQuestion}`.trim();
       const coachMsg: DialogueMessage = {
@@ -270,8 +311,8 @@ export const StudioShowcase: React.FC = () => {
       setMessages((prev) => [...prev, coachMsg]);
       setIsThinking(false);
 
-      // Speak the follow-up message aloud, then optionally resume microphone listening
-      speakTextWithTone(spokenReply, autoListenRef.current && viaVoice);
+      // Speak the follow-up message aloud in the active/detected language, then resume mic
+      speakTextWithTone(spokenReply, autoListenRef.current && viaVoice, resolvedLang);
     } catch {
       setIsThinking(false);
       setVoiceError('Could not generate a follow-up right now. Please try again.');
@@ -289,6 +330,7 @@ export const StudioShowcase: React.FC = () => {
 
     stopCoachSpeech();
     clearSilenceTimer();
+    manualStopRef.current = false;
     setVoiceError(null);
     setLiveTranscript('');
     liveTranscriptRef.current = '';
@@ -298,7 +340,10 @@ export const StudioShowcase: React.FC = () => {
       const recognition = new SpeechRec();
       recognition.continuous = true;
       recognition.interimResults = true;
-      recognition.lang = 'en-IN';
+      recognition.lang =
+        languageSettingRef.current === 'auto'
+          ? activeLangRef.current
+          : languageSettingRef.current;
 
       recognition.onresult = (event: any) => {
         let finalText = '';
@@ -315,7 +360,7 @@ export const StudioShowcase: React.FC = () => {
         liveTranscriptRef.current = combined;
         setLiveTranscript(combined);
 
-        // Auto-submit after ~1.8s natural pause once speech is captured
+        // Auto-submit after ~1.6s natural pause once speech is captured
         clearSilenceTimer();
         if (combined.length > 0 && autoListenRef.current) {
           silenceTimerRef.current = window.setTimeout(() => {
@@ -323,7 +368,7 @@ export const StudioShowcase: React.FC = () => {
             if (snapshot) {
               void submitCandidateReply(snapshot, true);
             }
-          }, 1800);
+          }, 1600);
         }
       };
 
@@ -331,9 +376,7 @@ export const StudioShowcase: React.FC = () => {
         const errType = event?.error;
         if (errType === 'not-allowed' || errType === 'service-not-allowed') {
           setVoiceError('Microphone access was blocked. Allow mic permission or type your answer below.');
-        } else if (errType === 'no-speech') {
-          setVoiceError('No speech detected. Click Speak or type your reply below.');
-        } else if (errType !== 'aborted') {
+        } else if (errType !== 'aborted' && errType !== 'no-speech') {
           setVoiceError('Microphone paused. Click Speak to continue or type your reply below.');
         }
         clearSilenceTimer();
@@ -342,7 +385,12 @@ export const StudioShowcase: React.FC = () => {
 
       recognition.onend = () => {
         clearSilenceTimer();
+        recognitionRef.current = null;
         setIsListening(false);
+        const pending = liveTranscriptRef.current.trim();
+        if (!manualStopRef.current && autoListenRef.current && pending) {
+          void submitCandidateReply(pending, true);
+        }
       };
 
       recognitionRef.current = recognition;
@@ -354,14 +402,25 @@ export const StudioShowcase: React.FC = () => {
     }
   };
 
-  const speakTextWithTone = (text: string, resumeMicAfter: boolean) => {
+  const speakTextWithTone = (
+    text: string,
+    resumeMicAfter: boolean,
+    langOverride?: ConcreteLanguageCode
+  ) => {
     stopMicCapture();
     stopCoachSpeech();
     setVoiceError(null);
     setIsSpeaking(true);
 
+    const targetLang =
+      langOverride ||
+      (languageSettingRef.current === 'auto'
+        ? activeLangRef.current
+        : languageSettingRef.current);
+
     cancelSpeechRef.current = speakPrompt(text, {
       tone: voiceToneRef.current,
+      lang: targetLang,
       voiceURI: selectedVoiceURIRef.current || undefined,
       onStart: () => setIsSpeaking(true),
       onEnd: () => {
@@ -375,6 +434,34 @@ export const StudioShowcase: React.FC = () => {
         setVoiceError(msg);
       }
     });
+  };
+
+  const handleSelectLanguage = (nextSetting: VoiceLanguageCode) => {
+    setLanguageSetting(nextSetting);
+    languageSettingRef.current = nextSetting;
+    const concrete: ConcreteLanguageCode =
+      nextSetting === 'auto' ? activeLangRef.current : nextSetting;
+    if (nextSetting !== 'auto') {
+      setActiveLang(nextSetting);
+      activeLangRef.current = nextSetting;
+    }
+
+    const cfg = VOICE_LANGUAGES[nextSetting];
+    const replyText =
+      nextSetting === 'auto'
+        ? cfg.switchConfirm
+        : `${cfg.switchConfirm} ${cfg.openingPrompt}`;
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `lang-${Date.now()}`,
+        role: 'coach',
+        observation: cfg.switchConfirm,
+        text: nextSetting === 'auto' ? 'Speak or type in any language anytime.' : cfg.openingPrompt
+      }
+    ]);
+    speakTextWithTone(replyText, false, concrete);
   };
 
   const handleStartOrToggleVoiceSession = () => {
@@ -422,6 +509,8 @@ export const StudioShowcase: React.FC = () => {
     liveTranscriptRef.current = '';
     setTypedReply('');
     setVoiceError(null);
+    setAssistantSource(null);
+    setFallbackReason(null);
     setMessages([
       {
         id: `init-${nextKey}-${Date.now()}`,
@@ -552,74 +641,137 @@ export const StudioShowcase: React.FC = () => {
                   <p className="text-xs text-ink-muted mt-0.5">{currentToneMeta.tagline}</p>
                 </div>
 
-                <Chip
-                  variant={isListening ? 'good' : isSpeaking || isThinking ? 'indigo' : 'neutral'}
-                  size="sm"
-                  className="shrink-0"
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full mr-1.5 ${
-                      isListening
-                        ? 'bg-status-good animate-pulse'
-                        : isSpeaking || isThinking
-                        ? 'bg-brand animate-pulse'
-                        : 'bg-ink-muted'
-                    }`}
-                  />
-                  {isThinking
-                    ? 'Thinking...'
-                    : isListening
-                    ? 'Listening Live'
-                    : isSpeaking
-                    ? 'Coach Speaking'
-                    : 'Ready'}
-                </Chip>
+                <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                  <Chip variant="indigo" size="sm">
+                    {VOICE_LANGUAGES[activeLang]?.nativeLabel || 'English'}
+                  </Chip>
+
+                  {assistantSource && (
+                    <span
+                      title={
+                        assistantSource === 'live-ai'
+                          ? 'Powered by Gemini Live AI'
+                          : fallbackReason === 'missing-api-key'
+                          ? 'Add GEMINI_API_KEY in .env for full Gemini responses'
+                          : 'Running with adaptive local studio coach'
+                      }
+                    >
+                      <Chip
+                        variant={assistantSource === 'live-ai' ? 'good' : 'amber'}
+                        size="sm"
+                      >
+                        {assistantSource === 'live-ai' ? 'Live AI' : 'Local Coach'}
+                      </Chip>
+                    </span>
+                  )}
+
+                  <Chip
+                    variant={isListening ? 'good' : isSpeaking || isThinking ? 'indigo' : 'neutral'}
+                    size="sm"
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full mr-1.5 ${
+                        isListening
+                          ? 'bg-status-good animate-pulse'
+                          : isSpeaking || isThinking
+                          ? 'bg-brand animate-pulse'
+                          : 'bg-ink-muted'
+                      }`}
+                    />
+                    {isThinking
+                      ? 'Thinking...'
+                      : isListening
+                      ? 'Listening Live'
+                      : isSpeaking
+                      ? 'Coach Speaking'
+                      : 'Ready'}
+                  </Chip>
+                </div>
               </div>
 
-              {/* Voice Tone Pills + System Voice Dropdown */}
-              <div className="space-y-2 pb-3 border-b border-border-subtle">
+              {/* Voice Tone, Language & System Voice Selector */}
+              <div className="space-y-2.5 pb-3 border-b border-border-subtle">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted inline-flex items-center gap-1">
                     <Volume2 className="w-3.5 h-3.5 text-brand" aria-hidden="true" />
-                    Coach Voice Tone
+                    Coach Voice &amp; Language
                   </span>
 
-                  {availableVoices.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <select
-                      aria-label="Select device voice"
-                      value={selectedVoiceURI}
-                      onChange={(e) => setSelectedVoiceURI(e.target.value)}
-                      className="max-w-[200px] text-[11px] px-2.5 py-1 rounded-control border border-border bg-paper text-ink focus:outline-none focus:border-brand"
+                      aria-label="Select conversation language"
+                      value={languageSetting}
+                      onChange={(e) => handleSelectLanguage(e.target.value as VoiceLanguageCode)}
+                      className="text-[11px] px-2.5 py-1 rounded-control border border-border bg-paper text-ink focus:outline-none focus:border-brand"
                     >
-                      <option value="">Auto Best Voice</option>
-                      {availableVoices.slice(0, 12).map((v) => (
-                        <option key={v.voiceURI} value={v.voiceURI}>
-                          {v.name.replace(/Microsoft |Google /g, '')} ({v.lang})
+                      {(Object.keys(VOICE_LANGUAGES) as VoiceLanguageCode[]).map((code) => (
+                        <option key={code} value={code}>
+                          {VOICE_LANGUAGES[code].nativeLabel}
                         </option>
                       ))}
                     </select>
-                  )}
+
+                    {availableVoices.length > 0 && (
+                      <select
+                        aria-label="Select device voice"
+                        value={selectedVoiceURI}
+                        onChange={(e) => setSelectedVoiceURI(e.target.value)}
+                        className="max-w-[180px] text-[11px] px-2.5 py-1 rounded-control border border-border bg-paper text-ink focus:outline-none focus:border-brand"
+                      >
+                        <option value="">Auto Best Voice</option>
+                        {availableVoices.slice(0, 16).map((v) => (
+                          <option key={v.voiceURI} value={v.voiceURI}>
+                            {v.name.replace(/Microsoft |Google /g, '')} ({v.lang})
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5">
-                  {(Object.keys(VOICE_TONES) as VoiceToneId[]).map((toneId) => {
-                    const tone = VOICE_TONES[toneId];
-                    const selected = voiceTone === toneId;
-                    return (
-                      <button
-                        key={toneId}
-                        type="button"
-                        onClick={() => handleSelectVoiceTone(toneId)}
-                        className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
-                          selected
-                            ? 'bg-ink text-white border-ink shadow-sm'
-                            : 'bg-paper text-ink-muted border-border-subtle hover:text-ink hover:border-border'
-                        }`}
-                      >
-                        {tone.label}
-                      </button>
-                    );
-                  })}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {(Object.keys(VOICE_TONES) as VoiceToneId[]).map((toneId) => {
+                      const tone = VOICE_TONES[toneId];
+                      const selected = voiceTone === toneId;
+                      return (
+                        <button
+                          key={toneId}
+                          type="button"
+                          onClick={() => handleSelectVoiceTone(toneId)}
+                          className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                            selected
+                              ? 'bg-ink text-white border-ink shadow-sm'
+                              : 'bg-paper text-ink-muted border-border-subtle hover:text-ink hover:border-border'
+                          }`}
+                        >
+                          {tone.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap gap-1">
+                    {(['auto', 'en-IN', 'hi-IN', 'mr-IN', 'te-IN'] as VoiceLanguageCode[]).map(
+                      (code) => {
+                        const isLangSelected = languageSetting === code;
+                        return (
+                          <button
+                            key={code}
+                            type="button"
+                            onClick={() => handleSelectLanguage(code)}
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-medium border transition-colors ${
+                              isLangSelected
+                                ? 'bg-brand text-white border-brand'
+                                : 'bg-white text-ink-muted border-border-subtle hover:text-ink'
+                            }`}
+                          >
+                            {code === 'auto' ? 'Auto' : VOICE_LANGUAGES[code].nativeLabel}
+                          </button>
+                        );
+                      }
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -711,7 +863,7 @@ export const StudioShowcase: React.FC = () => {
                   type="text"
                   value={typedReply}
                   onChange={(e) => setTypedReply(e.target.value)}
-                  placeholder="Speak with the mic or type a reply for a live follow-up..."
+                  placeholder="Speak in English, Hindi, Marathi, Telugu or say 'speak in Hindi'..."
                   className="flex-1 min-h-[40px] px-3.5 py-2 text-xs sm:text-sm bg-paper border border-border rounded-full text-ink placeholder:text-ink-muted/70 focus:outline-none focus:border-brand focus:bg-white transition-colors"
                 />
                 <button
@@ -841,34 +993,28 @@ export const StudioShowcase: React.FC = () => {
           )}
 
           {activeTab === 'presence' && (
-            <div className="animate-fade-up w-full max-w-md bg-white/95 backdrop-blur border border-border rounded-card p-6 shadow-popover space-y-4 text-center">
-              <div className="relative aspect-video rounded-control bg-ink overflow-hidden flex items-center justify-center">
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,rgba(58,63,209,0.55),rgba(15,118,110,0.35)_55%,rgba(20,23,43,0.95)_100%)]"
-                />
-                <div className="absolute inset-x-6 top-1/3 border-t border-dashed border-white/40 pointer-events-none" />
-                <span className="absolute top-3 left-3 text-[11px] text-white/85 bg-white/10 backdrop-blur px-2.5 py-1 rounded-full">
-                  Eye-level guide
-                </span>
-                <Link
-                  to="/u/rohankulkarni"
-                  aria-label="Watch Rohan Kulkarni 60-second introduction"
-                  className="relative z-10 w-16 h-16 rounded-full bg-white text-ink hover:scale-105 hover:text-brand transition-all shadow-popover flex items-center justify-center"
+            <div className="animate-fade-up w-full max-w-xl bg-white/95 backdrop-blur border border-border rounded-card p-5 sm:p-6 shadow-popover space-y-4 text-center">
+              <div className="relative aspect-video rounded-control bg-ink overflow-hidden">
+                <video
+                  src="/videos/interview-guide.mp4"
+                  controls
+                  preload="metadata"
+                  playsInline
+                  className="w-full h-full object-cover"
                 >
-                  <Play className="w-6 h-6 fill-current ml-0.5" />
-                </Link>
-                <span className="absolute bottom-3 right-3 text-[11px] font-mono text-white/90 bg-ink/70 px-2 py-0.5 rounded">
-                  01:00 max
+                  Your browser does not support HTML5 video.
+                </video>
+                <span className="pointer-events-none absolute top-3 left-3 text-[11px] text-white/90 bg-ink/70 backdrop-blur px-2.5 py-1 rounded-full">
+                  Interview Presence Guide
                 </span>
               </div>
 
               <div className="space-y-1">
                 <h3 className="font-serif text-xl font-semibold text-ink">
-                  60-Second Authentic Intro
+                  Stand Out in Your Interview Presence
                 </h3>
                 <p className="text-xs text-ink-muted leading-relaxed">
-                  Private on-device mirror helps you check posture, eye line, and steady pacing before recording.
+                  Watch practical posture, eye-level framing, and clear vocal delivery in action before recording your 60-second introduction.
                 </p>
               </div>
             </div>

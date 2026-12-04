@@ -113,6 +113,9 @@ export interface InterviewSession {
 export interface FollowUpResponse {
   briefObservation: string;
   followUpQuestion: string;
+  detectedLanguage?: string;
+  source?: 'live-ai' | 'local-studio';
+  fallbackReason?: 'missing-api-key' | 'api-unavailable' | 'api-error';
 }
 
 export interface Endorsement {

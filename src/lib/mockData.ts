@@ -13,7 +13,7 @@ export const SAMPLE_PROFILE: Profile = {
   website_url: 'https://rohankulkarni.in',
   github_url: 'https://github.com/rohankulkarni',
   linkedin_url: 'https://linkedin.com/in/rohankulkarni',
-  intro_video_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+  intro_video_url: '/videos/interview-guide.mp4',
   skills: [
     'System Design',
     'Java & Spring Boot',
@@ -95,7 +95,7 @@ export const SAMPLE_DIRECTORY_PROFILES: Profile[] = [
     website_url: '',
     github_url: '',
     linkedin_url: 'https://linkedin.com/in/ananyasharma',
-    intro_video_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    intro_video_url: '/videos/interview-guide.mp4',
     skills: ['Product Strategy', 'SQL & Analytics', 'User Research', 'Executive Communication', 'A/B Testing'],
     experiences: [
       {

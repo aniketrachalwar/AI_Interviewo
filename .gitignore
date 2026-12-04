@@ -12,8 +12,12 @@ dist-ssr/
 .dev.vars
 .wrangler/
 
-# Logs & Editor / OS files
+# Logs & Editor / OS / Build info files
 *.log
 *.local
+*.tsbuildinfo
 .DS_Store
 Thumbs.db
+
+# Unused local root video source (active video is tracked via LFS in public/videos/)
+/Stand Out in a Job Interview*.mp4

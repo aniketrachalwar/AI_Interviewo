@@ -59,7 +59,9 @@ export function calculateProfileScore(
   const hasVideo = Boolean(
     profile.intro_video_url &&
     profile.intro_video_url.trim().length > 5 &&
-    (profile.intro_video_url.startsWith('http://') || profile.intro_video_url.startsWith('https://'))
+    (profile.intro_video_url.startsWith('http://') ||
+      profile.intro_video_url.startsWith('https://') ||
+      profile.intro_video_url.startsWith('/'))
   );
   const introVideo = hasVideo ? 15 : 0;
 

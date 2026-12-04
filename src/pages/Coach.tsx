@@ -37,8 +37,12 @@ import { SAMPLE_PROFILE } from '../lib/mockData';
 import { Card, Button, Input, Select, Textarea, Chip, EmptyState } from '../components/ui';
 import {
   BrowserSpeechRecognition,
+  ConcreteLanguageCode,
+  VOICE_LANGUAGES,
   VOICE_TONES,
+  VoiceLanguageCode,
   VoiceToneId,
+  detectLanguageFromText,
   getSpeechRecognitionConstructor,
   speakPrompt,
   stopSpeaking
@@ -110,7 +114,10 @@ export const Coach: React.FC = () => {
   const [isListening, setIsListening] = useState(false);
   const [voiceOutputEnabled, setVoiceOutputEnabled] = useState(true);
   const [voiceTone, setVoiceTone] = useState<VoiceToneId>('calm-mentor');
+  const [languageSetting, setLanguageSetting] = useState<VoiceLanguageCode>('auto');
+  const [activeLang, setActiveLang] = useState<ConcreteLanguageCode>('en-IN');
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const cancelSpeechRef = useRef<(() => void) | null>(null);
 
   // Results & history
   const [loadingQuestions, setLoadingQuestions] = useState(false);
@@ -133,13 +140,24 @@ export const Coach: React.FC = () => {
   useEffect(() => {
     return () => {
       stopListening();
+      cancelSpeechRef.current?.();
       stopSpeaking();
     };
   }, []);
 
-  const speakQuestion = (text: string, toneOverride?: VoiceToneId) => {
+  const speakQuestion = (
+    text: string,
+    toneOverride?: VoiceToneId,
+    langOverride?: ConcreteLanguageCode
+  ) => {
     if (!voiceOutputEnabled) return;
-    speakPrompt(text, { tone: toneOverride ?? voiceTone });
+    cancelSpeechRef.current?.();
+    const resolvedLang =
+      langOverride || (languageSetting === 'auto' ? activeLang : languageSetting);
+    cancelSpeechRef.current = speakPrompt(text, {
+      tone: toneOverride ?? voiceTone,
+      lang: resolvedLang
+    });
   };
 
   const stopListening = () => {
@@ -171,7 +189,7 @@ export const Coach: React.FC = () => {
     const recognition: BrowserSpeechRecognition = new SpeechRec();
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.lang = 'en-IN';
+    recognition.lang = languageSetting === 'auto' ? activeLang : languageSetting;
 
     const baseText = currentAnswer.trim() ? currentAnswer.trim() + ' ' : '';
 
@@ -190,11 +208,18 @@ export const Coach: React.FC = () => {
       setInputMode('voice');
     };
 
-    recognition.onerror = () => {
+    recognition.onerror = (event: any) => {
+      const errType = event?.error;
+      if (errType === 'not-allowed' || errType === 'service-not-allowed') {
+        setError('Microphone permission was blocked. Allow microphone access or type your response below.');
+      } else if (errType === 'no-speech') {
+        setError('No speech detected. Click Answer by Voice again or type your response below.');
+      }
       setIsListening(false);
     };
 
     recognition.onend = () => {
+      recognitionRef.current = null;
       setIsListening(false);
     };
 
@@ -346,17 +371,45 @@ export const Coach: React.FC = () => {
       setPrimaryAnswerDraft(mainText);
       setLoadingFollowUp(true);
       try {
+        const recentHistory = transcript.flatMap((item) => {
+          const turns: Array<{ role: 'coach' | 'candidate'; text: string }> = [
+            { role: 'coach', text: item.question },
+            { role: 'candidate', text: item.answer }
+          ];
+          if (item.followUpQuestion && item.followUpAnswer) {
+            turns.push({ role: 'coach', text: item.followUpQuestion });
+            turns.push({ role: 'candidate', text: item.followUpAnswer });
+          }
+          return turns;
+        });
+
+        const detectedLang =
+          languageSetting === 'auto'
+            ? detectLanguageFromText(mainText, activeLang)
+            : languageSetting;
+
         const probe = await generateDynamicFollowUp({
           targetRole,
           pillar: currentQ.pillar,
           question: currentQ.question,
           answer: mainText,
           focusArea,
-          voiceTone
+          voiceTone,
+          preferredLanguage: detectedLang,
+          conversationHistory: recentHistory
         });
+
+        const resolvedLang = (probe.detectedLanguage || detectedLang) as ConcreteLanguageCode;
+        if (VOICE_LANGUAGES[resolvedLang]) {
+          setActiveLang(resolvedLang);
+          if (languageSetting !== 'auto' && resolvedLang !== languageSetting) {
+            setLanguageSetting(resolvedLang);
+          }
+        }
+
         setActiveFollowUp(probe);
         setCurrentAnswer('');
-        speakQuestion(`${probe.briefObservation} ${probe.followUpQuestion}`);
+        speakQuestion(`${probe.briefObservation} ${probe.followUpQuestion}`, undefined, resolvedLang);
       } catch {
         // If follow-up generation fails, advance seamlessly
         await commitQuestionAndAdvance(mainText);
@@ -511,9 +564,30 @@ export const Coach: React.FC = () => {
                 </div>
               </div>
 
-              {/* Voice Tone Selection */}
+              {/* Voice Tone & Language Selection */}
               <div className="space-y-2.5">
-                <p className="block text-sm font-medium text-ink">Coach Voice &amp; Follow-Up Tone</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="block text-sm font-medium text-ink">Coach Voice &amp; Follow-Up Tone</p>
+                  <select
+                    aria-label="Coaching language"
+                    value={languageSetting}
+                    onChange={(e) => {
+                      const next = e.target.value as VoiceLanguageCode;
+                      setLanguageSetting(next);
+                      if (next !== 'auto') {
+                        setActiveLang(next);
+                        speakQuestion(VOICE_LANGUAGES[next].switchConfirm, undefined, next);
+                      }
+                    }}
+                    className="text-xs px-3 py-1.5 rounded-control border border-border bg-paper text-ink focus:outline-none focus:border-brand"
+                  >
+                    {(Object.keys(VOICE_LANGUAGES) as VoiceLanguageCode[]).map((code) => (
+                      <option key={code} value={code}>
+                        {VOICE_LANGUAGES[code].nativeLabel}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {(Object.keys(VOICE_TONES) as VoiceToneId[]).map((toneId) => {
                     const tone = VOICE_TONES[toneId];
@@ -711,33 +785,52 @@ export const Coach: React.FC = () => {
                     </span>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = !voiceOutputEnabled;
-                      setVoiceOutputEnabled(next);
-                      if (!next && 'speechSynthesis' in window) {
-                        window.speechSynthesis.cancel();
-                      } else if (next) {
-                        speakQuestion(questions[currentIndex].question);
-                      }
-                    }}
-                    className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 px-3 rounded-control border border-border text-ink-muted hover:text-brand hover:border-brand transition-colors text-xs font-medium"
-                    title={voiceOutputEnabled ? 'Mute question voice' : 'Read question aloud'}
-                    aria-label={voiceOutputEnabled ? 'Mute question voice' : 'Read question aloud'}
-                  >
-                    {voiceOutputEnabled ? (
-                      <>
-                        <Volume2 className="w-4 h-4" aria-hidden="true" />
-                        <span className="hidden sm:inline">Voice On</span>
-                      </>
-                    ) : (
-                      <>
-                        <VolumeX className="w-4 h-4" aria-hidden="true" />
-                        <span className="hidden sm:inline">Muted</span>
-                      </>
-                    )}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <select
+                      aria-label="Active voice language"
+                      value={languageSetting}
+                      onChange={(e) => {
+                        const next = e.target.value as VoiceLanguageCode;
+                        setLanguageSetting(next);
+                        if (next !== 'auto') setActiveLang(next);
+                      }}
+                      className="min-h-[44px] text-xs px-2.5 rounded-control border border-border bg-paper text-ink focus:outline-none focus:border-brand"
+                    >
+                      {(Object.keys(VOICE_LANGUAGES) as VoiceLanguageCode[]).map((code) => (
+                        <option key={code} value={code}>
+                          {VOICE_LANGUAGES[code].nativeLabel}
+                        </option>
+                      ))}
+                    </select>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !voiceOutputEnabled;
+                        setVoiceOutputEnabled(next);
+                        if (!next && 'speechSynthesis' in window) {
+                          window.speechSynthesis.cancel();
+                        } else if (next) {
+                          speakQuestion(questions[currentIndex].question);
+                        }
+                      }}
+                      className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 px-3 rounded-control border border-border text-ink-muted hover:text-brand hover:border-brand transition-colors text-xs font-medium"
+                      title={voiceOutputEnabled ? 'Mute question voice' : 'Read question aloud'}
+                      aria-label={voiceOutputEnabled ? 'Mute question voice' : 'Read question aloud'}
+                    >
+                      {voiceOutputEnabled ? (
+                        <>
+                          <Volume2 className="w-4 h-4" aria-hidden="true" />
+                          <span className="hidden sm:inline">Voice On</span>
+                        </>
+                      ) : (
+                        <>
+                          <VolumeX className="w-4 h-4" aria-hidden="true" />
+                          <span className="hidden sm:inline">Muted</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
 
                 {/* Progress Step Pills */}
@@ -774,10 +867,20 @@ export const Coach: React.FC = () => {
                   </div>
 
                   <div className="p-5 bg-brand-light/70 border border-brand/30 rounded-card space-y-2.5">
-                    <Chip variant="indigo" size="sm">
-                      <MessageSquare className="w-3.5 h-3.5 mr-1" aria-hidden="true" />
-                      Dynamic Follow-Up Probe
-                    </Chip>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Chip variant="indigo" size="sm">
+                        <MessageSquare className="w-3.5 h-3.5 mr-1" aria-hidden="true" />
+                        Dynamic Follow-Up Probe
+                      </Chip>
+                      {activeFollowUp.source && (
+                        <Chip
+                          variant={activeFollowUp.source === 'live-ai' ? 'good' : 'amber'}
+                          size="sm"
+                        >
+                          {activeFollowUp.source === 'live-ai' ? 'Live AI' : 'Local Coach'}
+                        </Chip>
+                      )}
+                    </div>
                     <p className="text-sm text-ink-muted leading-relaxed">
                       {activeFollowUp.briefObservation}
                     </p>

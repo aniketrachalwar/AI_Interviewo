@@ -84,6 +84,80 @@
   }
 }
 
+@keyframes sim-nod {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  40% {
+    transform: translate3d(0, 2px, 0) rotate(1.6deg);
+  }
+  70% {
+    transform: translate3d(0, -1px, 0) rotate(-1deg);
+  }
+}
+
+@keyframes sim-hand-gesture {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(2px, -4px, 0) rotate(-5deg);
+  }
+}
+
+@keyframes sim-mouth {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  25% {
+    transform: scaleY(1);
+  }
+  55% {
+    transform: scaleY(0.55);
+  }
+  80% {
+    transform: scaleY(0.9);
+  }
+}
+
+@keyframes sim-handwrite {
+  0% {
+    stroke-dashoffset: 120;
+    opacity: 0.25;
+  }
+  20% {
+    opacity: 1;
+  }
+  70%, 100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes sim-pen-move {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-8deg);
+  }
+  25% {
+    transform: translate3d(14px, -2px, 0) rotate(-4deg);
+  }
+  50% {
+    transform: translate3d(26px, 2px, 0) rotate(-10deg);
+  }
+  75% {
+    transform: translate3d(10px, 5px, 0) rotate(-5deg);
+  }
+}
+
+@keyframes sim-bg-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-18px, -12px, 0) scale(1.08);
+  }
+}
+
 .animate-orb-slow {
   animation: orb-float 14s ease-in-out infinite;
 }
@@ -103,6 +177,45 @@
 
 .animate-subtle-float {
   animation: subtle-float 6s ease-in-out infinite;
+}
+
+.animate-sim-nod {
+  transform-origin: center bottom;
+  animation: sim-nod 4.6s ease-in-out infinite;
+}
+
+.animate-sim-gesture {
+  transform-origin: left center;
+  animation: sim-hand-gesture 3.2s ease-in-out infinite;
+}
+
+.animate-sim-mouth {
+  transform-origin: center;
+  animation: sim-mouth 0.9s ease-in-out infinite;
+}
+
+.animate-sim-write-1 {
+  stroke-dasharray: 120;
+  animation: sim-handwrite 4.8s ease-in-out infinite;
+}
+
+.animate-sim-write-2 {
+  stroke-dasharray: 120;
+  animation: sim-handwrite 4.8s ease-in-out 0.9s infinite;
+}
+
+.animate-sim-write-3 {
+  stroke-dasharray: 120;
+  animation: sim-handwrite 4.8s ease-in-out 1.8s infinite;
+}
+
+.animate-sim-pen {
+  transform-origin: bottom left;
+  animation: sim-pen-move 4.8s ease-in-out infinite;
+}
+
+.animate-sim-bg {
+  animation: sim-bg-drift 12s ease-in-out infinite;
 }
 
 /* Print Styles for Exporting to PDF */

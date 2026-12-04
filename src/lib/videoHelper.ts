@@ -38,8 +38,8 @@ export function parseVideoUrl(url?: string): ParsedVideo | null {
     };
   }
 
-  // Direct MP4 or WebM video
-  if (trimmed.match(/\.(mp4|webm|ogg)($|\?)/i)) {
+  // Direct MP4 or WebM video (including local static paths like /videos/...)
+  if (trimmed.match(/\.(mp4|webm|ogg)($|\?)/i) || trimmed.startsWith('/')) {
     return {
       type: 'direct',
       embedUrl: trimmed,

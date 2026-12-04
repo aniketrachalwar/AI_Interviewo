@@ -8,13 +8,10 @@ import {
   Compass,
   Award,
   FileText,
-  Play,
   ArrowRight
 } from 'lucide-react';
-import { SAMPLE_PROFILE } from '../lib/mockData';
-import { getAvatarUrl } from '../lib/avatarHelper';
-import { Button, Card, Chip, SectionHeading } from '../components/ui';
-import { ScoreRing } from '../components/common/ScoreRing';
+import { Button, Card, SectionHeading } from '../components/ui';
+import { InterviewSimulatorCard } from '../components/home/InterviewSimulatorCard';
 import { StudioShowcase } from '../components/home/StudioShowcase';
 
 const PILLARS = [
@@ -82,8 +79,6 @@ const STEPS = [
 ];
 
 export const Home: React.FC = () => {
-  const avatar = getAvatarUrl(SAMPLE_PROFILE.avatar_url, SAMPLE_PROFILE.full_name);
-
   return (
     <div className="bg-paper text-ink">
       {/* 1. HERO SECTION */}
@@ -135,84 +130,9 @@ export const Home: React.FC = () => {
               </div>
             </div>
 
-            {/* Right Column: Live Sample Dossier Card (/u/rohankulkarni) */}
-            <div className="lg:col-span-5 relative animate-fade-up">
-              <div
-                aria-hidden="true"
-                className="animate-orb-slow pointer-events-none absolute -inset-6 rounded-full bg-[radial-gradient(circle_at_60%_40%,rgba(58,63,209,0.16),rgba(242,169,59,0.12)_55%,transparent_75%)] blur-2xl"
-              />
-              <Card padding="lg" className="relative space-y-6">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-start gap-4 min-w-0">
-                    <img
-                      src={avatar}
-                      alt={SAMPLE_PROFILE.full_name}
-                      className="w-16 h-16 rounded-full border border-border object-cover shrink-0 bg-paper"
-                    />
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold uppercase tracking-[0.1em] text-ink-muted">
-                        Sample Dossier
-                      </p>
-                      <h2 className="font-serif text-xl font-semibold text-ink leading-tight mt-0.5 truncate">
-                        {SAMPLE_PROFILE.full_name}
-                      </h2>
-                      <p className="text-xs font-mono text-brand mt-0.5 truncate">
-                        @{SAMPLE_PROFILE.username}
-                      </p>
-                      <p className="text-xs text-ink-muted mt-1">{SAMPLE_PROFILE.location}</p>
-                    </div>
-                  </div>
-
-                  <ScoreRing
-                    score={SAMPLE_PROFILE.profile_strength_score}
-                    size="md"
-                    label="Score"
-                    className="shrink-0"
-                  />
-                </div>
-
-                <p className="text-sm text-ink leading-relaxed">
-                  {SAMPLE_PROFILE.headline}
-                </p>
-
-                <div className="p-4 rounded-control bg-paper border border-border-subtle space-y-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">
-                    Recent Ownership
-                  </p>
-                  <p className="text-sm font-semibold text-ink">
-                    Senior Software Engineer · PayGrid India
-                  </p>
-                  <p className="text-xs text-ink-muted">
-                    2023 — Present · Led payment settlement architecture
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  {SAMPLE_PROFILE.skills.slice(0, 4).map((skill, idx) => (
-                    <Chip key={idx} variant="neutral">
-                      {skill}
-                    </Chip>
-                  ))}
-                  <Chip variant="outline">+{SAMPLE_PROFILE.skills.length - 4} more</Chip>
-                </div>
-
-                <div className="pt-2 border-t border-border-subtle flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                  <Link to="/u/rohankulkarni" className="inline-flex">
-                    <Button variant="secondary" size="sm" className="w-full sm:w-auto">
-                      <Play className="w-3.5 h-3.5 fill-current" />
-                      Watch 60s Intro
-                    </Button>
-                  </Link>
-
-                  <Link
-                    to="/u/rohankulkarni"
-                    className="min-h-[44px] inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-brand hover:text-brand-hover transition-colors"
-                  >
-                    <span>Open full dossier</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
-                </div>
-              </Card>
+            {/* Right Column: Animated AI Interview Simulator */}
+            <div className="lg:col-span-5">
+              <InterviewSimulatorCard />
             </div>
           </div>
         </div>

@@ -1,5 +1,6 @@
 interface Env {
   GEMINI_API_KEY?: string;
+  GEMINI_MODEL?: string;
 }
 
 interface GenerateRequest {
@@ -8,6 +9,15 @@ interface GenerateRequest {
   focusArea?: string;
   resumeText?: string;
   skills?: string[];
+}
+
+function parseGeminiJson(rawText: string) {
+  const cleaned = rawText
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  return JSON.parse(cleaned);
 }
 
 export const onRequestPost = async (context: { request: Request; env: Env }) => {
@@ -57,30 +67,60 @@ Core Skills: ${skills || 'Not specified'}
 Resume / Background Context:
 ${resumeText || 'No resume uploaded. Base questions on the target role and real workplace scenarios.'}`;
 
-    const geminiResponse = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: 'user',
-              parts: [{ text: `${systemPrompt}\n\n---\n\n${userPrompt}` }]
-            }
-          ],
-          generationConfig: {
-            temperature: 0.7,
-            responseMimeType: 'application/json'
-          }
-        })
-      }
-    );
+    const models = Array.from(
+      new Set(
+        [context.env.GEMINI_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.7-flash'].filter(
+          Boolean
+        )
+      )
+    ) as string[];
 
-    if (!geminiResponse.ok) {
-      const errText = await geminiResponse.text();
+    let geminiResponse: Response | null = null;
+    let errText = '';
+    for (const model of models) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 12000);
+      try {
+        const candidateRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            signal: controller.signal,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [
+                {
+                  role: 'user',
+                  parts: [{ text: `${systemPrompt}\n\n---\n\n${userPrompt}` }]
+                }
+              ],
+              generationConfig: {
+                temperature: 0.7,
+                responseMimeType: 'application/json'
+              }
+            })
+          }
+        );
+
+        if (candidateRes.ok) {
+          geminiResponse = candidateRes;
+          break;
+        }
+        geminiResponse = candidateRes;
+        errText = await candidateRes.text();
+        if (![400, 404, 429, 500, 503].includes(candidateRes.status)) {
+          break;
+        }
+      } catch (err: any) {
+        errText = err?.message || 'Request timed out';
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+
+    if (!geminiResponse || !geminiResponse.ok) {
       return new Response(
-        JSON.stringify({ error: `Gemini API error (${geminiResponse.status}): ${errText}` }),
+        JSON.stringify({ error: `Gemini API error (${geminiResponse?.status ?? 502}): ${errText}` }),
         { status: 502, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -89,7 +129,7 @@ ${resumeText || 'No resume uploaded. Base questions on the target role and real 
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
     };
     const rawText = geminiJson.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    const parsed = JSON.parse(rawText);
+    const parsed = parseGeminiJson(rawText);
 
     return new Response(JSON.stringify(parsed), {
       status: 200,

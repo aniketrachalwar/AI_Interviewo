@@ -1,5 +1,6 @@
 interface Env {
   GEMINI_API_KEY?: string;
+  GEMINI_MODEL?: string;
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
 }
@@ -145,30 +146,60 @@ Return ONLY valid JSON matching this schema:
   ]
 }`;
 
-    const geminiResponse = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: 'user',
-              parts: [{ text: evaluationPrompt }]
-            }
-          ],
-          generationConfig: {
-            temperature: 0.4,
-            responseMimeType: 'application/json'
-          }
-        })
-      }
-    );
+    const models = Array.from(
+      new Set(
+        [context.env.GEMINI_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.7-flash'].filter(
+          Boolean
+        )
+      )
+    ) as string[];
 
-    if (!geminiResponse.ok) {
-      const errText = await geminiResponse.text();
+    let geminiResponse: Response | null = null;
+    let errText = '';
+    for (const model of models) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 14000);
+      try {
+        const candidateRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            signal: controller.signal,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [
+                {
+                  role: 'user',
+                  parts: [{ text: evaluationPrompt }]
+                }
+              ],
+              generationConfig: {
+                temperature: 0.4,
+                responseMimeType: 'application/json'
+              }
+            })
+          }
+        );
+
+        if (candidateRes.ok) {
+          geminiResponse = candidateRes;
+          break;
+        }
+        geminiResponse = candidateRes;
+        errText = await candidateRes.text();
+        if (![400, 404, 429, 500, 503].includes(candidateRes.status)) {
+          break;
+        }
+      } catch (err: any) {
+        errText = err?.message || 'Request timed out';
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+
+    if (!geminiResponse || !geminiResponse.ok) {
       return new Response(
-        JSON.stringify({ error: `Gemini evaluation failed (${geminiResponse.status}): ${errText}` }),
+        JSON.stringify({ error: `Gemini evaluation failed (${geminiResponse?.status ?? 502}): ${errText}` }),
         { status: 502, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -177,7 +208,12 @@ Return ONLY valid JSON matching this schema:
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
     };
     const rawText = geminiJson.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    const parsed = JSON.parse(rawText);
+    const cleanedJson = rawText
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+    const parsed = JSON.parse(cleanedJson);
 
     const pillarScores = {
       intelligence: clamp(Number(parsed?.pillar_scores?.intelligence || 0), 0, 9),

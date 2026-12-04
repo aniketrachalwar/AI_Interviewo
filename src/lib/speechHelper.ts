@@ -63,6 +63,204 @@ export const VOICE_TONES: Record<VoiceToneId, VoiceToneConfig> = {
   }
 };
 
+export type ConcreteLanguageCode =
+  | 'en-IN'
+  | 'hi-IN'
+  | 'mr-IN'
+  | 'te-IN'
+  | 'ta-IN'
+  | 'kn-IN'
+  | 'bn-IN'
+  | 'gu-IN';
+
+export type VoiceLanguageCode = 'auto' | ConcreteLanguageCode;
+
+export interface VoiceLanguageConfig {
+  code: VoiceLanguageCode;
+  label: string;
+  nativeLabel: string;
+  recognitionLang: ConcreteLanguageCode;
+  switchConfirm: string;
+  openingPrompt: string;
+}
+
+export const VOICE_LANGUAGES: Record<VoiceLanguageCode, VoiceLanguageConfig> = {
+  auto: {
+    code: 'auto',
+    label: 'Auto Detect',
+    nativeLabel: 'Auto (EN / हिं / मर / తె)',
+    recognitionLang: 'en-IN',
+    switchConfirm: 'Auto language mode active. Speak in English, Hindi, Marathi, or Telugu anytime.',
+    openingPrompt: 'Tell me about a trade-off you defended when timelines got tight.'
+  },
+  'en-IN': {
+    code: 'en-IN',
+    label: 'English',
+    nativeLabel: 'English',
+    recognitionLang: 'en-IN',
+    switchConfirm: 'Sure! Let us continue in English.',
+    openingPrompt: 'Tell me about a trade-off you defended when timelines got tight.'
+  },
+  'hi-IN': {
+    code: 'hi-IN',
+    label: 'Hindi',
+    nativeLabel: 'हिन्दी',
+    recognitionLang: 'hi-IN',
+    switchConfirm: 'ज़रूर! अब हम हिन्दी में बात करते हैं।',
+    openingPrompt: 'अपने किसी प्रोजेक्ट के बारे में बताइए जहाँ आपको कोई मुश्किल फैसला लेना पड़ा।'
+  },
+  'mr-IN': {
+    code: 'mr-IN',
+    label: 'Marathi',
+    nativeLabel: 'मराठी',
+    recognitionLang: 'mr-IN',
+    switchConfirm: 'नक्कीच! आता आपण मराठीत बोलूया.',
+    openingPrompt: 'तुमच्या कामातील किंवा प्रोजेक्टमधील एखाद्या महत्त्वाच्या निर्णयाबद्दल मला सांगा.'
+  },
+  'te-IN': {
+    code: 'te-IN',
+    label: 'Telugu',
+    nativeLabel: 'తెలుగు',
+    recognitionLang: 'te-IN',
+    switchConfirm: 'ఖచ్చితంగా! ఇప్పుడు మనం తెలుగులో మాట్లాడుకుందాం.',
+    openingPrompt: 'మీ ప్రాజెక్ట్‌లో మీరు తీసుకున్న ఒక ముఖ్యమైన నిర్ణయం గురించి చెప్పండి.'
+  },
+  'ta-IN': {
+    code: 'ta-IN',
+    label: 'Tamil',
+    nativeLabel: 'தமிழ்',
+    recognitionLang: 'ta-IN',
+    switchConfirm: 'நிச்சயமாக! இனி நாம் தமிழில் பேசலாம்.',
+    openingPrompt: 'உங்கள் திட்டத்தில் நீங்கள் எடுத்த ஒரு முக்கியமான முடிவைப் பற்றி சொல்லுங்கள்.'
+  },
+  'kn-IN': {
+    code: 'kn-IN',
+    label: 'Kannada',
+    nativeLabel: 'ಕನ್ನಡ',
+    recognitionLang: 'kn-IN',
+    switchConfirm: 'ಖಂಡಿತ! ಈಗ ನಾವು ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡೋಣ.',
+    openingPrompt: 'ನಿಮ್ಮ ಪ್ರಾಜೆಕ್ಟ್‌ನಲ್ಲಿ ನೀವು ತೆಗೆದುಕೊಂಡ ಪ್ರಮುಖ ನಿರ್ಧಾರದ ಬಗ್ಗೆ ಹೇಳಿ.'
+  },
+  'bn-IN': {
+    code: 'bn-IN',
+    label: 'Bengali',
+    nativeLabel: 'বাংলা',
+    recognitionLang: 'bn-IN',
+    switchConfirm: 'অবশ্যই! এখন আমরা বাংলায় কথা বলব।',
+    openingPrompt: 'আপনার কোনো প্রজেক্টে নেওয়া একটি কঠিন সিদ্ধান্তের কথা বলুন।'
+  },
+  'gu-IN': {
+    code: 'gu-IN',
+    label: 'Gujarati',
+    nativeLabel: 'ગુજરાતી',
+    recognitionLang: 'gu-IN',
+    switchConfirm: 'ચોક્કસ! હવે આપણે ગુજરાતીમાં વાત કરીએ.',
+    openingPrompt: 'તમારા પ્રોજેક્ટમાં તમે લીધેલા કોઈ મહત્વના નિર્ણય વિશે જણાવો.'
+  }
+};
+
+const MARATHI_DEVANAGARI_RE =
+  /(मी|माझा|माझी|माझे|तुम्ही|आपण|आहे|आहेत|नाही|होतो|होते|केली|केले|सांगा|कसे|कसा|कशी|काय|मला|तुला|आमच्या|मध्ये|पण|आणि|बोलू|मराठी|ळ)/;
+
+const ROMAN_MARATHI_WORDS = new Set([
+  'majha', 'majhi', 'majhe', 'maza', 'mazi', 'ahe', 'ahet', 'aahe', 'aahet', 'kasa',
+  'kashi', 'kase', 'kay', 'mala', 'tula', 'tumhi', 'apan', 'aapan', 'madhe', 'sanga',
+  'bola', 'karaycha', 'zala', 'jhala', 'jhale', 'nahi', 'naahi', 'pan', 'aani', 'ani',
+  'marathi', 'chhan', 'ho', 'tar', 'mhanje'
+]);
+
+const ROMAN_HINDI_WORDS = new Set([
+  'mera', 'meri', 'mere', 'kya', 'kaise', 'kaisa', 'kaisi', 'hai', 'hain', 'hoon', 'hun',
+  'main', 'mein', 'aap', 'tum', 'mujhe', 'batao', 'bataiye', 'bolo', 'boliye', 'samjhao',
+  'kaam', 'kiya', 'karta', 'karti', 'nahi', 'nahin', 'haan', 'han', 'accha', 'achha',
+  'bhai', 'yaar', 'chahiye', 'kyunki', 'lekin', 'bahut', 'theek', 'thik', 'namaste', 'hindi'
+]);
+
+const ROMAN_TELUGU_WORDS = new Set([
+  'nenu', 'meeru', 'ela', 'undi', 'unnaru', 'unna', 'cheppandi', 'cheppu', 'telusu',
+  'ledu', 'avunu', 'manchi', 'gurinchi', 'matladu', 'matladandi', 'telugu', 'namaskaram'
+]);
+
+export function detectExplicitLanguageCommand(text: string): ConcreteLanguageCode | null {
+  const lower = text.toLowerCase();
+  const hasSwitchIntent =
+    /\b(speak|talk|switch|change|reply|answer|chat|converse|bol|bolo|boliye|bola|baat|sanga|matladu|matladandi|pesu|katha|translate)\b/i.test(
+      lower
+    ) ||
+    /(बोल|बोलो|बात|मराठीत|हिंदी|हिन्दी|తెలుగు|தமிழ்|ಕನ್ನಡ|বাংলা|ગુજરાતી|english)/i.test(text);
+
+  if (!hasSwitchIntent && text.trim().split(/\s+/).length > 4) {
+    return null;
+  }
+
+  if (/\b(hindi|hinglish)\b/i.test(lower) || /(हिंदी|हिन्दी)/.test(text)) return 'hi-IN';
+  if (/\bmarathi\b/i.test(lower) || /मराठी/.test(text)) return 'mr-IN';
+  if (/\btelugu\b/i.test(lower) || /తెలుగు/.test(text)) return 'te-IN';
+  if (/\btamil\b/i.test(lower) || /தமிழ்/.test(text)) return 'ta-IN';
+  if (/\bkannada\b/i.test(lower) || /ಕನ್ನಡ/.test(text)) return 'kn-IN';
+  if (/\b(bengali|bangla)\b/i.test(lower) || /বাংলা/.test(text)) return 'bn-IN';
+  if (/\bgujarati\b/i.test(lower) || /ગુજરાતી/.test(text)) return 'gu-IN';
+  if (/\benglish\b/i.test(lower) || /(अंग्रेजी|इंग्लिश|इंग्रजी)/.test(text)) return 'en-IN';
+  return null;
+}
+
+export function isPureLanguageSwitchCommand(text: string): boolean {
+  const cmd = detectExplicitLanguageCommand(text);
+  if (!cmd) return false;
+  return text.trim().split(/\s+/).length <= 8;
+}
+
+export function detectLanguageFromText(
+  text: string,
+  fallbackLang: ConcreteLanguageCode = 'en-IN'
+): ConcreteLanguageCode {
+  const explicit = detectExplicitLanguageCommand(text);
+  if (explicit) return explicit;
+
+  if (/[\u0C00-\u0C7F]/.test(text)) return 'te-IN';
+  if (/[\u0B80-\u0BFF]/.test(text)) return 'ta-IN';
+  if (/[\u0C80-\u0CFF]/.test(text)) return 'kn-IN';
+  if (/[\u0980-\u09FF]/.test(text)) return 'bn-IN';
+  if (/[\u0A80-\u0AFF]/.test(text)) return 'gu-IN';
+
+  if (/[\u0900-\u097F]/.test(text)) {
+    return MARATHI_DEVANAGARI_RE.test(text) ? 'mr-IN' : 'hi-IN';
+  }
+
+  const words = text
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+
+  let marathiHits = 0;
+  let hindiHits = 0;
+  let teluguHits = 0;
+  for (const w of words) {
+    if (ROMAN_MARATHI_WORDS.has(w)) marathiHits += 1;
+    if (ROMAN_HINDI_WORDS.has(w)) hindiHits += 1;
+    if (ROMAN_TELUGU_WORDS.has(w)) teluguHits += 1;
+  }
+
+  if (marathiHits >= 2 && marathiHits >= hindiHits) return 'mr-IN';
+  if (hindiHits >= 2) return 'hi-IN';
+  if (teluguHits >= 2) return 'te-IN';
+
+  // If user typed clear ASCII English (at least 2 standard words and no regional script), switch back to English when in regional mode
+  if (
+    words.length >= 3 &&
+    fallbackLang !== 'en-IN' &&
+    marathiHits === 0 &&
+    hindiHits === 0 &&
+    teluguHits === 0 &&
+    /^[a-z0-9\s.,?!'"-]+$/i.test(text.trim())
+  ) {
+    return 'en-IN';
+  }
+
+  return fallbackLang;
+}
+
 export function isSpeechSynthesisSupported(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -76,16 +274,23 @@ export function getSpeechRecognitionConstructor(): (new () => BrowserSpeechRecog
   return (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition || null;
 }
 
-export function getAvailableEnglishVoices(): SpeechSynthesisVoice[] {
+export function getAvailableVoicesForDisplay(): SpeechSynthesisVoice[] {
   if (!isSpeechSynthesisSupported()) return [];
   const voices = window.speechSynthesis.getVoices();
-  const english = voices.filter((v) => v.lang.toLowerCase().startsWith('en'));
-  return english.length > 0 ? english : voices;
+  const preferredLangs = ['en', 'hi', 'mr', 'te', 'ta', 'kn', 'bn', 'gu'];
+  const filtered = voices.filter((v) =>
+    preferredLangs.some((prefix) => v.lang.toLowerCase().startsWith(prefix))
+  );
+  return filtered.length > 0 ? filtered : voices;
+}
+
+export function getAvailableEnglishVoices(): SpeechSynthesisVoice[] {
+  return getAvailableVoicesForDisplay();
 }
 
 export function subscribeToVoices(onChange: (voices: SpeechSynthesisVoice[]) => void): () => void {
   if (!isSpeechSynthesisSupported()) return () => {};
-  const update = () => onChange(getAvailableEnglishVoices());
+  const update = () => onChange(getAvailableVoicesForDisplay());
   update();
   window.speechSynthesis.addEventListener?.('voiceschanged', update);
   return () => {
@@ -99,14 +304,60 @@ export function stopSpeaking(): void {
   }
 }
 
+function pickVoiceForLanguage(
+  voices: SpeechSynthesisVoice[],
+  targetLang: ConcreteLanguageCode,
+  explicitVoiceURI?: string
+): SpeechSynthesisVoice | undefined {
+  if (explicitVoiceURI) {
+    const explicit = voices.find((v) => v.voiceURI === explicitVoiceURI);
+    if (explicit && explicit.lang.toLowerCase().startsWith(targetLang.split('-')[0])) {
+      return explicit;
+    }
+    if (explicit && targetLang === 'en-IN') {
+      return explicit;
+    }
+  }
+
+  const base = targetLang.split('-')[0].toLowerCase();
+  const exactRemote = voices.find(
+    (v) => v.lang.toLowerCase() === targetLang.toLowerCase() && !v.localService
+  );
+  const exactAny = voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase());
+  const prefixRemote = voices.find(
+    (v) => v.lang.toLowerCase().startsWith(base) && !v.localService
+  );
+  const prefixAny = voices.find((v) => v.lang.toLowerCase().startsWith(base));
+
+  if (exactRemote || exactAny || prefixRemote || prefixAny) {
+    return exactRemote || exactAny || prefixRemote || prefixAny;
+  }
+
+  // Marathi uses Devanagari script — if device lacks a dedicated mr-IN voice, hi-IN reads Devanagari clearly
+  if (base === 'mr') {
+    const hindiVoice =
+      voices.find((v) => v.lang.toLowerCase().startsWith('hi') && !v.localService) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith('hi'));
+    if (hindiVoice) return hindiVoice;
+  }
+
+  return (
+    voices.find((v) => v.lang.startsWith('en-IN') && !v.localService) ||
+    voices.find((v) => v.lang.startsWith('en-IN')) ||
+    voices.find((v) => v.lang.startsWith('en-') && !v.localService) ||
+    voices.find((v) => v.lang.startsWith('en'))
+  );
+}
+
 /**
- * Speaks text via Web SpeechSynthesis with a brief post-cancel delay and resume()
- * to avoid Chromium's synchronous cancel-then-speak drop bug.
+ * Speaks text via Web SpeechSynthesis with a brief post-cancel delay, multilingual voice
+ * matching, and a safety watchdog timer so Chrome never leaves the assistant stuck speaking.
  */
 export function speakPrompt(
   text: string,
   options?: {
     tone?: VoiceToneId;
+    lang?: ConcreteLanguageCode;
     voiceURI?: string;
     rate?: number;
     pitch?: number;
@@ -121,47 +372,65 @@ export function speakPrompt(
   }
 
   const toneConfig = options?.tone ? VOICE_TONES[options.tone] : VOICE_TONES['calm-mentor'];
+  const targetLang: ConcreteLanguageCode = options?.lang || 'en-IN';
   let cancelled = false;
+  let finished = false;
+  let watchdogId: number | null = null;
+
+  const finishOnce = () => {
+    if (finished || cancelled) return;
+    finished = true;
+    if (watchdogId !== null) {
+      window.clearTimeout(watchdogId);
+      watchdogId = null;
+    }
+    options?.onEnd?.();
+  };
+
   window.speechSynthesis.cancel();
 
   const timerId = window.setTimeout(() => {
     if (cancelled) return;
     try {
       const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = targetLang;
       utterance.rate = options?.rate ?? toneConfig.rate;
       utterance.pitch = options?.pitch ?? toneConfig.pitch;
 
       const voices = window.speechSynthesis.getVoices();
-      const explicitVoice = options?.voiceURI
-        ? voices.find((v) => v.voiceURI === options.voiceURI)
-        : undefined;
-
-      const preferredVoice =
-        explicitVoice ||
-        voices.find((v) => v.lang.startsWith('en-IN') && !v.localService) ||
-        voices.find((v) => v.lang.startsWith('en-IN')) ||
-        voices.find((v) => v.lang.startsWith('en-') && !v.localService) ||
-        voices.find((v) => v.lang.startsWith('en'));
+      const preferredVoice = pickVoiceForLanguage(voices, targetLang, options?.voiceURI);
 
       if (preferredVoice) {
         utterance.voice = preferredVoice;
+        utterance.lang = preferredVoice.lang || targetLang;
       }
 
       utterance.onstart = () => {
         if (!cancelled) options?.onStart?.();
       };
       utterance.onend = () => {
-        if (!cancelled) options?.onEnd?.();
+        finishOnce();
       };
       utterance.onerror = (ev) => {
         if (cancelled) return;
         const errCode = (ev as { error?: string })?.error;
         if (errCode === 'canceled' || errCode === 'interrupted') {
-          options?.onEnd?.();
+          finishOnce();
           return;
         }
+        if (watchdogId !== null) {
+          window.clearTimeout(watchdogId);
+          watchdogId = null;
+        }
+        finished = true;
         options?.onError?.('Could not play coach audio. Check your system sound or browser audio settings.');
       };
+
+      // Safety watchdog in case browser speechSynthesis drops onend
+      const estimatedMs = Math.max(4500, Math.min(28000, text.length * 95));
+      watchdogId = window.setTimeout(() => {
+        finishOnce();
+      }, estimatedMs);
 
       window.speechSynthesis.resume();
       window.speechSynthesis.speak(utterance);
@@ -175,6 +444,9 @@ export function speakPrompt(
   return () => {
     cancelled = true;
     window.clearTimeout(timerId);
+    if (watchdogId !== null) {
+      window.clearTimeout(watchdogId);
+    }
     stopSpeaking();
   };
 }
