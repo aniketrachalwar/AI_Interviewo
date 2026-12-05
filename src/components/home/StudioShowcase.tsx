@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { SAMPLE_PROFILE } from '../../lib/mockData';
 import { getAvatarUrl } from '../../lib/avatarHelper';
-import { DEFAULT_INTRO_VIDEO_URL } from '../../lib/videoHelper';
+import { DEFAULT_INTRO_VIDEO_URL, parseVideoUrl } from '../../lib/videoHelper';
 import { CoachFocusArea, CoachQuestion } from '../../types/database';
 import { generateDynamicFollowUp } from '../../lib/coachService';
 import { Button, Chip } from '../ui';
@@ -169,6 +169,7 @@ export const StudioShowcase: React.FC = () => {
   const avatar = getAvatarUrl(SAMPLE_PROFILE.avatar_url, SAMPLE_PROFILE.full_name);
   const focusData = FOCUS_PREVIEWS[activeFocus];
   const isActive = isSpeaking || isListening;
+  const presenceVideo = parseVideoUrl(DEFAULT_INTRO_VIDEO_URL);
 
   useEffect(() => {
     const unsubscribe = subscribeToVoices((voices) => {
@@ -997,9 +998,21 @@ export const StudioShowcase: React.FC = () => {
           {activeTab === 'presence' && (
             <div className="animate-fade-up w-full max-w-xl bg-white/95 backdrop-blur border border-border rounded-card p-5 sm:p-6 shadow-popover space-y-4 text-center">
               <div className="relative aspect-video rounded-control bg-ink overflow-hidden flex items-center justify-center">
-                {!presenceVideoFailed ? (
+                {presenceVideo && !presenceVideo.isDirectVideo ? (
+                  <iframe
+                    src={
+                      presenceVideo.type === 'youtube'
+                        ? `${presenceVideo.embedUrl}&autoplay=1&mute=1&playsinline=1`
+                        : presenceVideo.embedUrl
+                    }
+                    title="Stand Out in Your Interview Presence"
+                    className="w-full h-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                  />
+                ) : presenceVideo && !presenceVideoFailed ? (
                   <video
-                    src={`${DEFAULT_INTRO_VIDEO_URL}#t=2`}
+                    src={`${presenceVideo.embedUrl}#t=2`}
                     controls
                     autoPlay
                     muted
@@ -1014,16 +1027,22 @@ export const StudioShowcase: React.FC = () => {
                 ) : (
                   <div className="p-6 text-center space-y-2 text-white/90">
                     <Video className="w-8 h-8 mx-auto text-amber-warm" aria-hidden="true" />
-                    <p className="text-sm font-semibold">Video host needs Git LFS or R2 URL</p>
-                    <p className="text-xs text-white/75 max-w-sm mx-auto leading-relaxed">
-                      Enable Git LFS in Vercel Project Settings &rarr; Git, or set{' '}
-                      <code className="text-amber-warm">VITE_INTRO_VIDEO_URL</code> to a Cloudflare R2 public video URL.
-                    </p>
+                    <p className="text-sm font-semibold">Interview Presence Video Unavailable</p>
+                    <a
+                      href={DEFAULT_INTRO_VIDEO_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block text-xs text-amber-warm underline"
+                    >
+                      Watch Interview Presence Guide
+                    </a>
                   </div>
                 )}
-                <span className="pointer-events-none absolute top-3 left-3 text-[11px] text-white/90 bg-ink/70 backdrop-blur px-2.5 py-1 rounded-full">
-                  Interview Presence Guide
-                </span>
+                {presenceVideo?.isDirectVideo && (
+                  <span className="pointer-events-none absolute top-3 left-3 text-[11px] text-white/90 bg-ink/70 backdrop-blur px-2.5 py-1 rounded-full">
+                    Interview Presence Guide
+                  </span>
+                )}
               </div>
 
               <div className="space-y-1">

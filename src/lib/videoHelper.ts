@@ -1,10 +1,12 @@
 export const DEFAULT_INTRO_VIDEO_URL =
-  (import.meta.env.VITE_INTRO_VIDEO_URL || '').trim() || '/videos/interview-guide.mp4';
+  (import.meta.env.VITE_INTRO_VIDEO_URL || '').trim() ||
+  'https://youtu.be/ZU9x1vFx5lI?si=m2HbdpiWayK-5bQs';
 
 export interface ParsedVideo {
   type: 'youtube' | 'loom' | 'vimeo' | 'direct' | 'unknown';
   embedUrl: string;
   isDirectVideo: boolean;
+  videoId?: string;
 }
 
 export function parseVideoUrl(url?: string): ParsedVideo | null {
@@ -17,7 +19,8 @@ export function parseVideoUrl(url?: string): ParsedVideo | null {
     return {
       type: 'youtube',
       embedUrl: `https://www.youtube-nocookie.com/embed/${ytMatch[1]}?rel=0`,
-      isDirectVideo: false
+      isDirectVideo: false,
+      videoId: ytMatch[1]
     };
   }
 

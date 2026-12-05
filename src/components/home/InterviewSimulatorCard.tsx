@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Mic, Pause, PenLine, Play, Sparkles, Volume2 } from 'lucide-react';
 import { Button, Card, Chip } from '../ui';
-import { DEFAULT_INTRO_VIDEO_URL } from '../../lib/videoHelper';
+import { DEFAULT_INTRO_VIDEO_URL, parseVideoUrl } from '../../lib/videoHelper';
 
 interface SimulatorSceneBeat {
   id: string;
@@ -58,6 +58,8 @@ export const InterviewSimulatorCard: React.FC = () => {
   const [isPlaying, setIsPlaying] = useState(true);
   const [videoFailed, setVideoFailed] = useState(false);
   const bgVideoRef = useRef<HTMLVideoElement | null>(null);
+  const bgIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const parsedBgVideo = parseVideoUrl(DEFAULT_INTRO_VIDEO_URL);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -69,15 +71,29 @@ export const InterviewSimulatorCard: React.FC = () => {
 
   useEffect(() => {
     const videoEl = bgVideoRef.current;
-    if (!videoEl) return;
-    if (isPlaying) {
-      void videoEl.play().catch(() => {
-        // Ignore autoplay restrictions
-      });
-    } else {
-      videoEl.pause();
+    if (videoEl) {
+      if (isPlaying) {
+        void videoEl.play().catch(() => {
+          // Ignore autoplay restrictions
+        });
+      } else {
+        videoEl.pause();
+      }
+      return;
     }
-  }, [isPlaying]);
+
+    const iframeWin = bgIframeRef.current?.contentWindow;
+    if (iframeWin && parsedBgVideo?.type === 'youtube') {
+      iframeWin.postMessage(
+        JSON.stringify({
+          event: 'command',
+          func: isPlaying ? 'playVideo' : 'pauseVideo',
+          args: []
+        }),
+        '*'
+      );
+    }
+  }, [isPlaying, parsedBgVideo?.type]);
 
   const beat = SIMULATOR_BEATS[beatIndex];
   const interviewerActive = isPlaying && (beat.speaker === 'interviewer' || beat.speaker === 'notes');
@@ -97,10 +113,10 @@ export const InterviewSimulatorCard: React.FC = () => {
         <div className="relative bg-[#14172B] text-white overflow-hidden">
           {/* Background Interview Video Loop + Subtle Studio Vignette */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-            {!videoFailed && (
+            {!videoFailed && parsedBgVideo?.isDirectVideo && (
               <video
                 ref={bgVideoRef}
-                src={`${DEFAULT_INTRO_VIDEO_URL}#t=2`}
+                src={`${parsedBgVideo.embedUrl}#t=2`}
                 autoPlay
                 muted
                 loop
@@ -108,6 +124,20 @@ export const InterviewSimulatorCard: React.FC = () => {
                 preload="auto"
                 onError={() => setVideoFailed(true)}
                 className="absolute inset-0 w-full h-full object-cover opacity-65 scale-105"
+              />
+            )}
+            {parsedBgVideo && !parsedBgVideo.isDirectVideo && (
+              <iframe
+                ref={bgIframeRef}
+                src={
+                  parsedBgVideo.type === 'youtube' && parsedBgVideo.videoId
+                    ? `${parsedBgVideo.embedUrl}&autoplay=1&mute=1&controls=0&loop=1&playlist=${parsedBgVideo.videoId}&playsinline=1&modestbranding=1&enablejsapi=1`
+                    : parsedBgVideo.embedUrl
+                }
+                title="Background interview presence video"
+                tabIndex={-1}
+                allow="autoplay; encrypted-media"
+                className="absolute inset-0 w-full h-full border-0 opacity-55 scale-125 pointer-events-none"
               />
             )}
             <div

@@ -68,12 +68,19 @@ export function getLocalProfiles(): Record<string, Profile> {
       return initial;
     }
     const parsed = JSON.parse(raw) as Record<string, Profile>;
-    // Ensure sample directory profiles are present if missing
+    // Ensure sample directory profiles are present and migrate legacy sample video URLs
     let changed = false;
     SAMPLE_DIRECTORY_PROFILES.forEach((p) => {
       const key = p.username.toLowerCase();
       if (!parsed[key]) {
         parsed[key] = p;
+        changed = true;
+      } else if (
+        parsed[key].id?.startsWith('sample-') &&
+        (parsed[key].intro_video_url === '/videos/interview-guide.mp4' ||
+          parsed[key].intro_video_url?.includes('dQw4w9WgXcQ'))
+      ) {
+        parsed[key].intro_video_url = p.intro_video_url;
         changed = true;
       }
     });
